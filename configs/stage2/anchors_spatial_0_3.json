@@ -1,0 +1,184 @@
+{
+  "version": "stage2-anchors-v1",
+  "source_audit": "artifacts/stage2/geometry_audit/summary.json",
+  "common_cross_task_anchors": {
+    "bg_0": [
+      390,
+      470
+    ],
+    "bg_1": [
+      230,
+      470
+    ],
+    "bg_2": [
+      480,
+      470
+    ]
+  },
+  "tasks": {
+    "0": {
+      "task_id": 0,
+      "stage1_anchor": [
+        320,
+        460
+      ],
+      "anchors": {
+        "bg_0": [
+          320,
+          460
+        ],
+        "bg_1": [
+          230,
+          460
+        ],
+        "bg_2": [
+          310,
+          370
+        ]
+      },
+      "anchor_max_inscribed_sides": [
+        {
+          "id": "bg_0",
+          "x": 320,
+          "y": 460,
+          "max_side": 104
+        },
+        {
+          "id": "bg_1",
+          "x": 230,
+          "y": 460,
+          "max_side": 98
+        },
+        {
+          "id": "bg_2",
+          "x": 310,
+          "y": 370,
+          "max_side": 78
+        }
+      ]
+    },
+    "1": {
+      "task_id": 1,
+      "stage1_anchor": [
+        190,
+        470
+      ],
+      "anchors": {
+        "bg_0": [
+          190,
+          470
+        ],
+        "bg_1": [
+          100,
+          460
+        ],
+        "bg_2": [
+          390,
+          470
+        ]
+      },
+      "anchor_max_inscribed_sides": [
+        {
+          "id": "bg_0",
+          "x": 190,
+          "y": 470,
+          "max_side": 84
+        },
+        {
+          "id": "bg_1",
+          "x": 100,
+          "y": 460,
+          "max_side": 90
+        },
+        {
+          "id": "bg_2",
+          "x": 390,
+          "y": 470,
+          "max_side": 82
+        }
+      ]
+    },
+    "2": {
+      "task_id": 2,
+      "stage1_anchor": [
+        320,
+        460
+      ],
+      "anchors": {
+        "bg_0": [
+          320,
+          460
+        ],
+        "bg_1": [
+          60,
+          220
+        ],
+        "bg_2": [
+          50,
+          460
+        ]
+      },
+      "anchor_max_inscribed_sides": [
+        {
+          "id": "bg_0",
+          "x": 320,
+          "y": 460,
+          "max_side": 104
+        },
+        {
+          "id": "bg_1",
+          "x": 60,
+          "y": 220,
+          "max_side": 90
+        },
+        {
+          "id": "bg_2",
+          "x": 50,
+          "y": 460,
+          "max_side": 90
+        }
+      ]
+    },
+    "3": {
+      "task_id": 3,
+      "stage1_anchor": [
+        320,
+        460
+      ],
+      "anchors": {
+        "bg_0": [
+          320,
+          460
+        ],
+        "bg_1": [
+          50,
+          270
+        ],
+        "bg_2": [
+          230,
+          460
+        ]
+      },
+      "anchor_max_inscribed_sides": [
+        {
+          "id": "bg_0",
+          "x": 320,
+          "y": 460,
+          "max_side": 104
+        },
+        {
+          "id": "bg_1",
+          "x": 50,
+          "y": 270,
+          "max_side": 102
+        },
+        {
+          "id": "bg_2",
+          "x": 230,
+          "y": 460,
+          "max_side": 98
+        }
+      ]
+    }
+  }
+}

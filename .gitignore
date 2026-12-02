@@ -1,0 +1,16 @@
+.cache/
+.runtime/
+artifacts/
+logs/
+__pycache__/
+*.pyc
+.pytest_cache/
+vendor/
+.venv/
+.env
+.env.*
+!.env.example
+*.egg-info/
+build/
+dist/
+.DS_Store

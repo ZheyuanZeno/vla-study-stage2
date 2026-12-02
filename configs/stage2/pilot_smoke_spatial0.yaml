@@ -1,0 +1,80 @@
+study_phase: smoke
+checkpoint: HuggingFaceVLA/smolvla_libero
+suite: libero_spatial
+task_id: 0
+state_ids: [100]
+seed: 42
+order_seed: 20261202
+randomization_scope: within_layout
+horizon: 280
+max_rollouts: 7
+record_video: true
+record_wrist_video: true
+save_every_n_steps: 0
+anchors_file: configs/stage2/anchors_spatial_0_3.json
+initial_state_pool: artifacts/generated_states_v1/libero_spatial_0/states.npz
+initial_state_pool_manifest: artifacts/generated_states_v1/libero_spatial_0/pool.json
+output_dir: artifacts/stage2/pilot_smoke_spatial0
+config_version: stage2-smoke-v1
+
+conditions:
+  - name: Baseline
+    kind: baseline
+    camera_mode: external_only
+    temporal_mode: static_initial
+
+  - name: O50_min_overlap
+    kind: target
+    target_role: manipulated_object
+    coverage: 0.50
+    mask_placement: min_overlap_square
+    camera_mode: external_only
+    temporal_mode: static_initial
+    audit_live_coverage: true
+
+  - name: O100_diag
+    kind: target
+    target_role: manipulated_object
+    coverage: 1.00
+    is_diagnostic: true
+    mask_placement: min_overlap_square
+    camera_mode: external_only
+    temporal_mode: static_initial
+
+  - name: OB50_bg0
+    kind: background
+    target_role: manipulated_object
+    coverage: 0.50
+    mask_placement: min_overlap_square
+    background_policy: strict_tabletop
+    background_anchor_id: bg_0
+    camera_mode: external_only
+    temporal_mode: static_initial
+
+  - name: OB50_bg1
+    kind: background
+    target_role: manipulated_object
+    coverage: 0.50
+    mask_placement: min_overlap_square
+    background_policy: strict_tabletop
+    background_anchor_id: bg_1
+    camera_mode: external_only
+    temporal_mode: static_initial
+
+  - name: O50_wrist_pad
+    kind: target
+    target_role: manipulated_object
+    coverage: 0.50
+    mask_placement: min_overlap_square
+    camera_mode: wrist_ablate_pad
+    temporal_mode: static_initial
+
+  - name: O50_dual_dyn
+    kind: target
+    target_role: manipulated_object
+    coverage: 0.50
+    mask_placement: min_overlap_square
+    camera_mode: dual_camera_mask
+    temporal_mode: dynamic_tracking
+    track_every_n_steps: 1
+    occluded_fallback: last_valid

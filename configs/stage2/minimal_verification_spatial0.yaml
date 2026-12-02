@@ -1,0 +1,154 @@
+study_phase: pilot
+checkpoint: HuggingFaceVLA/smolvla_libero
+suite: libero_spatial
+task_id: 0
+state_ids: [100]
+seed: 42
+order_seed: 20261202
+randomization_scope: within_layout
+horizon: 280
+max_rollouts: 16
+record_video: true
+record_wrist_video: true
+save_every_n_steps: 0
+anchors_file: configs/stage2/anchors_spatial_0_3.json
+initial_state_pool: artifacts/generated_states_v1/libero_spatial_0/states.npz
+initial_state_pool_manifest: artifacts/generated_states_v1/libero_spatial_0/pool.json
+output_dir: artifacts/minimal_verification_v1
+config_version: stage2-minimal-per-group-v1
+
+mask_placement: min_overlap_square
+background_policy: strict_tabletop
+
+conditions:
+  # Group 1: Baseline & Primary Bowl Occlusion (25/50/75%) + 100% Diagnostic
+  - name: Baseline
+    kind: baseline
+    camera_mode: external_only
+    temporal_mode: static_initial
+
+  - name: O25
+    kind: target
+    target_role: manipulated_object
+    coverage: 0.25
+    camera_mode: external_only
+    temporal_mode: static_initial
+    audit_live_coverage: true
+
+  - name: O50
+    kind: target
+    target_role: manipulated_object
+    coverage: 0.50
+    camera_mode: external_only
+    temporal_mode: static_initial
+    audit_live_coverage: true
+
+  - name: O75
+    kind: target
+    target_role: manipulated_object
+    coverage: 0.75
+    camera_mode: external_only
+    temporal_mode: static_initial
+    audit_live_coverage: true
+
+  - name: O100_diag
+    kind: target
+    target_role: manipulated_object
+    coverage: 1.00
+    is_diagnostic: true
+    camera_mode: external_only
+    temporal_mode: static_initial
+    audit_live_coverage: true
+
+  # Group 2: Destination Plate Occlusion (50% + 100% Diagnostic)
+  - name: P50
+    kind: target
+    target_role: placement_destination
+    coverage: 0.50
+    camera_mode: external_only
+    temporal_mode: static_initial
+    audit_live_coverage: true
+
+  - name: P100_diag
+    kind: target
+    target_role: placement_destination
+    coverage: 1.00
+    is_diagnostic: true
+    camera_mode: external_only
+    temporal_mode: static_initial
+    audit_live_coverage: true
+
+  # Group 3: Multi-Anchor Bowl-Matched Background Controls (bg_0 & bg_1)
+  - name: OB50_bg0
+    kind: background
+    target_role: manipulated_object
+    coverage: 0.50
+    background_anchor_id: bg_0
+    camera_mode: external_only
+    temporal_mode: static_initial
+
+  - name: OB50_bg1
+    kind: background
+    target_role: manipulated_object
+    coverage: 0.50
+    background_anchor_id: bg_1
+    camera_mode: external_only
+    temporal_mode: static_initial
+
+  # Group 4: Multi-Anchor Plate-Matched Background Controls (bg_0 & bg_1)
+  - name: PB50_bg0
+    kind: background
+    target_role: placement_destination
+    coverage: 0.50
+    background_anchor_id: bg_0
+    camera_mode: external_only
+    temporal_mode: static_initial
+
+  - name: PB50_bg1
+    kind: background
+    target_role: placement_destination
+    coverage: 0.50
+    background_anchor_id: bg_1
+    camera_mode: external_only
+    temporal_mode: static_initial
+
+  # Group 5: Wrist-Camera Ablations (Native Pad & Full Gray Fill)
+  - name: Baseline_wrist_pad
+    kind: baseline
+    camera_mode: wrist_ablate_pad
+    temporal_mode: static_initial
+
+  - name: O50_wrist_pad
+    kind: target
+    target_role: manipulated_object
+    coverage: 0.50
+    camera_mode: wrist_ablate_pad
+    temporal_mode: static_initial
+    audit_live_coverage: true
+
+  - name: O50_wrist_gray
+    kind: target
+    target_role: manipulated_object
+    coverage: 0.50
+    camera_mode: wrist_ablate_gray
+    temporal_mode: static_initial
+    audit_live_coverage: true
+
+  # Group 6: Dynamic Tracking & Dual-Camera Masking
+  - name: O50_ext_dyn
+    kind: target
+    target_role: manipulated_object
+    coverage: 0.50
+    camera_mode: external_only
+    temporal_mode: dynamic_tracking
+    track_every_n_steps: 1
+    occluded_fallback: last_valid
+
+  - name: O50_dual_dyn
+    kind: target
+    target_role: manipulated_object
+    coverage: 0.50
+    camera_mode: dual_camera_mask
+    temporal_mode: dynamic_tracking
+    track_every_n_steps: 1
+    occluded_fallback: last_valid

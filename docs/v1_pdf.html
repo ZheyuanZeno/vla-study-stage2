@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>版本 1（按原 PDF 设计）· SmolVLA Stage 2 16 条件验证</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="data/cases.js" defer></script>
+  <script src="v1_pdf.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a href="v1_pdf.html" class="brand">SmolVLA / LIBERO · Stage 2 v1 (原 PDF 方案)</a>
+      <nav aria-label="页面导航">
+        <a href="#design">实验改进设计</a>
+        <a href="#viewer">双视角同步回放</a>
+        <a href="#summary">16 条件实测汇总</a>
+        <a href="#audit">404 状态几何审计</a>
+        <a href="index.html"><strong>查看升级版 Formal v2 (280 局) →</strong></a>
+        <a href="https://github.com/ZheyuanZeno/vla-study-stage2" target="_blank" rel="noopener">GitHub 仓库 ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero wrap">
+      <div class="hero-copy">
+        <p class="eyebrow">II2202 Stage 2 v1 · 按原 PDF 设计最小验证存档</p>
+        <h1>看得见的闭环验证：<br>双视角遮挡、动态跟踪与抓取遥测</h1>
+        <p class="lede">
+          针对 Stage 1 方法学局限，本页面将 <strong>Spatial 0 · State 100</strong> 上全部 6 个改进实验组（共 16 个配对条件）的真实 GPU 推理过程完整可视化：外部相机与腕部相机并排同步播放、逐步掩码透视、模型首帧真实输入张量、物理抓取与抬升高度逐帧遥测，以及 404 状态的几何重叠审计。
+        </p>
+        <div class="hero-actions">
+          <a class="button" href="#viewer">立即查看 16 组双视角录像 ↓</a>
+          <a class="pill" href="index.html">查看升级版 Formal v2 (280 局) →</a>
+          <span class="pill" id="verif-badge">验证中…</span>
+        </div>
+        <p class="task-line" id="task-meta"></p>
+      </div>
+      <figure class="hero-card">
+        <img id="hero-img" src="media/inputs/O50_dual_dyn_ext_overlay.png" alt="Stage 2 目标分割与最小重叠遮挡首帧示意图">
+        <figcaption>Stage 2 真实首帧分割与 <code>min_overlap_square</code> 遮挡验证（红色为 BDDL 自动绑定的目标物体可见像素）。</figcaption>
+      </figure>
+    </section>
+
+    <section class="wrap section" id="design">
+      <p class="eyebrow">Methodology Refinements</p>
+      <h2>相比 Stage 1 的 6 项核心实验改进</h2>
+      <div class="design-grid">
+        <article>
+          <strong>1. 双目标自动绑定 &amp; 最小重叠放置</strong>
+          <p>直接从 BDDL 解析操作物体（<code>akita_black_bowl_1</code>）与放置盘（<code>plate_1</code>），并用二维积分图精确最小化对相邻物体的无意遮挡。</p>
+        </article>
+        <article>
+          <strong>2. 25 / 50 / 75% 主档 + 100% 诊断</strong>
+          <p>保留三档主严重度，同时引入 100% 全遮挡外接正方形作为独立诊断条件（<code>O100_diag</code> / <code>P100_diag</code>），避免混入主效应。</p>
+        </article>
+        <article>
+          <strong>3. 多位置严格桌面背景对照</strong>
+          <p>每任务经 404 状态审计自动选出 3 个互不重叠的严格桌面锚点（<code>bg_0</code>、<code>bg_1</code>、<code>bg_2</code>），消除单一背景坐标混杂。</p>
+        </article>
+        <article>
+          <strong>4. 四种腕部相机消融与双视角控制</strong>
+          <p>支持 <code>external_only</code>、<code>wrist_ablate_pad</code>（原生 <code>pad_mask=False</code>）、<code>wrist_ablate_gray</code> 与 <code>dual_camera_mask</code>。</p>
+        </article>
+        <article>
+          <strong>5. 动态实时追踪 &amp; 覆盖率审计</strong>
+          <p>支持逐步重渲染分割动态跟踪（<code>O50_ext_dyn</code> / <code>O50_dual_dyn</code>），并在静态遮挡时实时审计后续步骤的目标覆盖率漂移。</p>
+        </article>
+        <article>
+          <strong>6. 任务成功率 + 物理抓取成功率</strong>
+          <p>除模拟器 280 步任务谓词外，结合 <code>robosuite._check_grasp</code> 手指接触与 ≥3 cm 连续抬升，区分“未抓起”与“抓起后放置失败”。</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="wrap section" id="viewer">
+      <p class="eyebrow">Dual-Camera Synced Viewer</p>
+      <h2>16 条件双视角同步回放与逐帧透视</h2>
+      <p class="muted">
+        每个卡片左半为<strong>外部相机（agentview）</strong>，右半为<strong>腕部相机（eye_in_hand）</strong>。切换上方“查看模式”可对比：<strong>模型实际遮挡画面</strong>、<strong>动态边框透视（原图+实时追踪框）</strong>、以及<strong>原始无遮挡画面</strong>。
+      </p>
+
+      <div class="group-tabs" id="group-tabs" role="tablist" aria-label="实验分组筛选"></div>
+
+      <div class="controls-sticky">
+        <div class="toolbar">
+          <fieldset class="modes" id="view-modes">
+            <legend>查看模式</legend>
+            <label><input type="radio" name="view_mode" value="masked" checked> 模型实际遮挡画面 (Gray / Ablated)</label>
+            <label><input type="radio" name="view_mode" value="outline"> 动态边框透视 (Outline over Raw)</label>
+            <label><input type="radio" name="view_mode" value="raw"> 原始无遮挡画面 (Original)</label>
+          </fieldset>
+          <label class="speed-select">
+            倍速
+            <select id="speed">
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1.0×</option>
+              <option value="2">2.0×</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="transport">
+          <button type="button" id="play" class="button">同步播放全部</button>
+          <button type="button" id="prev">−1 帧</button>
+          <button type="button" id="next">+1 帧</button>
+          <label for="step-num">Step</label>
+          <input id="step-num" type="number" min="0" value="0">
+          <input id="seek" type="range" min="0" value="0" aria-label="同步帧进度条">
+          <span id="step-total" class="muted">/ 0</span>
+        </div>
+      </div>
+
+      <div id="groups-container"></div>
+    </section>
+
+    <section class="wrap section" id="summary">
+      <p class="eyebrow">Quantitative Verification</p>
+      <h2>16 条件实机验证汇总表与双指标对比</h2>
+      <div class="table-wrap">
+        <table id="summary-table">
+          <thead>
+            <tr>
+              <th>分组</th>
+              <th>条件名</th>
+              <th>相机模式</th>
+              <th>时间模式</th>
+              <th>遮挡边长</th>
+              <th>他物重叠</th>
+              <th>任务结果</th>
+              <th>物理抓取</th>
+              <th>最大抬升</th>
+              <th>接触步数</th>
+              <th>总步数</th>
+              <th>耗时</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="plot-grid">
+        <figure class="plot-card">
+          <img src="media/analysis/task_vs_grasp_success.png" alt="任务成功率与物理抓取成功率对比图">
+          <figcaption>16 条件任务成功率（Task Success）vs 物理抓取成功率（Grasp Success）</figcaption>
+        </figure>
+        <figure class="plot-card">
+          <img src="media/analysis/paired_gaps_task_and_grasp.png" alt="匹配背景与目标遮挡差值图">
+          <figcaption>匹配背景与目标遮挡差值（Task Gap vs Grasp Gap，含多 Anchor 均值）</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="wrap section" id="audit">
+      <p class="eyebrow">404-State Geometry &amp; Multi-Anchor Audit</p>
+      <h2>Spatial 0–3 全部 404 状态几何审计</h2>
+      <p class="muted">
+        验证阶段已对 Spatial 0–3 全部 404 个状态（0–99 正式池 + 100 Pilot）完成离线审计：4 个任务在 25% / 50% / 75% 主档位下，3 个严格桌面背景位点均 100% 通过校验，且 <code>min_overlap_square</code> 显著降低了跨物体无意重叠。
+      </p>
+      <div class="audit-toolbar">
+        <div class="pill-group" id="audit-task-tabs"></div>
+        <div class="pill-group" id="audit-role-tabs"></div>
+      </div>
+      <div class="audit-grid">
+        <figure class="audit-img-card">
+          <img id="audit-preview-img" src="" alt="404 状态几何审计对照图">
+          <figcaption id="audit-preview-caption"></figcaption>
+        </figure>
+        <div class="audit-stats-card">
+          <h3 id="audit-task-title"></h3>
+          <div id="audit-anchors-box" class="anchors-box"></div>
+          <div class="table-wrap">
+            <table id="audit-table">
+              <thead>
+                <tr>
+                  <th>遮挡级别</th>
+                  <th>中位边长</th>
+                  <th>Stage 1 质心重叠状态数</th>
+                  <th>Stage 2 最小重叠状态数</th>
+                  <th>严格桌面背景通过率</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <p>SmolVLA / LIBERO-Spatial Stage 2 · 本地可离线双击 <code>docs/index.html</code> 打开，亦部署于 GitHub Pages。</p>
+  </footer>
+</body>
+</html>

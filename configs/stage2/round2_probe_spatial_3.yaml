@@ -1,0 +1,77 @@
+study_phase: pilot
+checkpoint: HuggingFaceVLA/smolvla_libero
+suite: libero_spatial
+task_id: 3
+state_ids: [0, 1]
+seed: 42
+order_seed: 20261202
+randomization_scope: within_layout
+horizon: 280
+max_rollouts: 12
+record_video: true
+record_wrist_video: true
+save_every_n_steps: 0
+anchors_file: configs/stage2/anchors_spatial_0_3.json
+initial_state_pool: null
+output_dir: artifacts/round2_probe/libero_spatial_3
+config_version: stage2-round2-probe-v1
+
+mask_placement: min_overlap_square
+mask_appearance: table_fill
+background_policy: non_task_objects
+allow_bg_shift_if_needed: true
+wrist_bg_mode: matched_non_task
+wrist_bg_prefer: periphery
+wrist_side_scale: 1.0
+max_wrist_side: 180
+
+conditions:
+  - name: Baseline
+    kind: baseline
+    camera_mode: external_only
+    temporal_mode: static_initial
+
+  - name: T_Low
+    kind: target
+    target_role: both_separate
+    coverage: 0.50
+    camera_mode: dual_camera_mask
+    temporal_mode: static_initial
+    wrist_tracking: true
+
+  - name: T_Med
+    kind: target
+    target_role: both_separate
+    coverage: 0.75
+    camera_mode: dual_camera_mask
+    temporal_mode: static_initial
+    wrist_tracking: true
+
+  - name: T_High
+    kind: target
+    target_role: both_separate
+    coverage: 1.00
+    side_scale: 1.15
+    offcenter_frac: [0.10, -0.10]
+    camera_mode: dual_camera_mask
+    temporal_mode: static_initial
+    wrist_tracking: true
+
+  - name: B_Low
+    kind: background
+    target_role: both_separate
+    coverage: 0.50
+    background_anchor_ids: [bg_0, bg_1]
+    camera_mode: dual_camera_mask
+    temporal_mode: static_initial
+    wrist_tracking: true
+
+  - name: B_High
+    kind: background
+    target_role: both_separate
+    coverage: 1.00
+    side_scale: 1.15
+    background_anchor_ids: [bg_0, bg_1]
+    camera_mode: dual_camera_mask
+    temporal_mode: static_initial
+    wrist_tracking: true

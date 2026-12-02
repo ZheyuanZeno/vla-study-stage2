@@ -98,7 +98,25 @@ def _scale_bbox_256(bbox):
     ]
 
 
-def _compose_dual_videos(attempt_dir, steps, wrist_mode, raw_out, masked_out):
+def _apply_vis_patch(frame, bbox_256, appearance, fill_rgb):
+    if bbox_256 is None:
+        return frame
+    x0, y0, x1, y1 = bbox_256
+    if x1 <= x0 or y1 <= y0:
+        return frame
+    if appearance == 'gray':
+        frame[y0:y1, x0:x1] = 128
+    elif appearance == 'table_fill':
+        rgb = fill_rgb or [128.0 / 255.0, 128.0 / 255.0, 128.0 / 255.0]
+        frame[y0:y1, x0:x1] = np.rint(np.clip(np.asarray(rgb), 0.0, 1.0) * 255.0).astype(np.uint8)
+    elif appearance == 'blur':
+        from PIL import ImageFilter
+        patch = Image.fromarray(frame[y0:y1, x0:x1]).filter(ImageFilter.GaussianBlur(radius=14))
+        frame[y0:y1, x0:x1] = np.asarray(patch, dtype=np.uint8)
+    return frame
+
+
+def _compose_dual_videos(attempt_dir, steps, wrist_mode, raw_out, masked_out, appearance='gray', ext_fill=None, wrist_fill=None):
     header = _make_header()
     pad_banner = _ablate_banner('WRIST ABLATED (pad_mask=False)', (28, 34, 38))
     gray_banner = _ablate_banner('WRIST ABLATED (RGB 128)', (128, 128, 128))
@@ -121,22 +139,24 @@ def _compose_dual_videos(attempt_dir, steps, wrist_mode, raw_out, masked_out):
 
                 step_idx = min(idx, len(steps) - 1)
                 telem = steps[step_idx].get('mask_telemetry') or {}
-                eb = _scale_bbox_256(telem.get('external_bbox'))
+                ext_bboxes = telem.get('external_bboxes') or (
+                    [telem['external_bbox']] if telem.get('external_bbox') else []
+                )
                 ef_m = ef.copy()
-                if eb is not None:
-                    x0, y0, x1, y1 = eb
-                    ef_m[y0:y1, x0:x1] = 128
+                for bbox in ext_bboxes:
+                    ef_m = _apply_vis_patch(ef_m, _scale_bbox_256(bbox), appearance, ext_fill)
 
                 if wrist_mode == 'ablate_pad':
                     wf_m = pad_banner
                 elif wrist_mode == 'ablate_gray':
                     wf_m = gray_banner
                 elif wrist_mode == 'mask':
+                    wr_bboxes = telem.get('wrist_bboxes') or (
+                        [telem['wrist_bbox']] if telem.get('wrist_bbox') else []
+                    )
                     wf_m = wf.copy()
-                    wb = _scale_bbox_256(telem.get('wrist_bbox'))
-                    if wb is not None:
-                        x0, y0, x1, y1 = wb
-                        wf_m[y0:y1, x0:x1] = 128
+                    for bbox in wr_bboxes:
+                        wf_m = _apply_vis_patch(wf_m, _scale_bbox_256(bbox), appearance, wrist_fill)
                 else:
                     wf_m = wf
 
@@ -197,7 +217,16 @@ def export_site(run_root, audit_root, docs_dir):
 
         raw_rel = f'media/runs/{cname}_raw_dual.mp4'
         masked_rel = f'media/runs/{cname}_masked_dual.mp4'
-        _compose_dual_videos(attempt, steps, row['wrist_mode'], docs_dir / raw_rel, docs_dir / masked_rel)
+        _compose_dual_videos(
+            attempt,
+            steps,
+            row['wrist_mode'],
+            docs_dir / raw_rel,
+            docs_dir / masked_rel,
+            appearance=ffi.get('appearance', row.get('mask_appearance', 'gray')),
+            ext_fill=ffi.get('ext_fill_rgb'),
+            wrist_fill=ffi.get('wrist_fill_rgb'),
+        )
 
         ext_in_rel = f'media/inputs/{cname}_ext_masked.png'
         wr_in_rel = f'media/inputs/{cname}_wrist_masked.png'

@@ -8,11 +8,14 @@ from unittest.mock import patch
 import numpy as np
 from PIL import Image
 import torch
+import torch.nn.functional as F
+from torchvision.transforms.functional import gaussian_blur
 from lerobot.policies.smolvla import modeling_smolvla as upstream
 
 from stage2.masking.geometry import Square
 
 WRIST_MODES = ('keep', 'ablate_pad', 'ablate_gray', 'mask')
+MASK_APPEARANCES = ('gray', 'table_fill', 'blur')
 GRAY_FLOAT = 128.0 / 255.0
 
 
@@ -20,16 +23,78 @@ def _expected_siglip_gray(ref_tensor):
     return torch.full_like(ref_tensor, GRAY_FLOAT) * 2.0 - 1.0
 
 
+def _expected_siglip_rgb(ref_tensor, rgb):
+    expected = torch.empty_like(ref_tensor)
+    for c in range(3):
+        expected[:, c, :, :] = float(rgb[c])
+    return expected * 2.0 - 1.0
+
+
+def _apply_patch_tensor(changed, resized, square, appearance, fill_rgb):
+    if square is None or square.side == 0:
+        return
+    square.validate(512, 512)
+    x0, y0, x1, y1 = square.bbox
+    side = square.side
+    if appearance == 'gray':
+        changed[:, :, y0:y1, x0:x1] = GRAY_FLOAT
+    elif appearance == 'table_fill':
+        rgb = fill_rgb if fill_rgb is not None else (GRAY_FLOAT, GRAY_FLOAT, GRAY_FLOAT)
+        for c in range(3):
+            changed[:, c, y0:y1, x0:x1] = float(rgb[c])
+    elif appearance == 'blur':
+        margin = min(64, max(16, side // 2))
+        cx0 = max(0, x0 - margin)
+        cy0 = max(0, y0 - margin)
+        cx1 = min(512, x1 + margin)
+        cy1 = min(512, y1 + margin)
+        crop = resized[:, :, cy0:cy1, cx0:cx1]
+        ksize = min(101, max(31, side | 1))
+        sigma = max(12.0, side / 2.5)
+        pad = ksize // 2
+        padded = F.pad(crop, (pad, pad, pad, pad), mode='reflect')
+        blurred = padded
+        for _ in range(3):
+            blurred = gaussian_blur(blurred, kernel_size=[ksize, ksize], sigma=[sigma, sigma])
+        unpadded = blurred[:, :, pad : pad + (cy1 - cy0), pad : pad + (cx1 - cx0)]
+        changed[:, :, y0:y1, x0:x1] = unpadded[:, :, y0 - cy0 : y1 - cy0, x0 - cx0 : x1 - cx0]
+    else:
+        raise ValueError(f'Unknown mask appearance: {appearance}')
+
+
 @dataclass(frozen=True)
 class StepIntervention:
     external_square: Square | None = None
     wrist_mode: str = 'keep'
     wrist_square: Square | None = None
+    appearance: str = 'gray'
+    ext_fill_rgb: tuple[float, float, float] | None = None
+    wrist_fill_rgb: tuple[float, float, float] | None = None
     telemetry: dict | None = None
+    external_squares: tuple[Square, ...] = ()
+    wrist_squares: tuple[Square, ...] = ()
 
     def __post_init__(self):
         if self.wrist_mode not in WRIST_MODES:
             raise ValueError(f'Unknown wrist_mode: {self.wrist_mode}')
+        if self.appearance not in MASK_APPEARANCES:
+            raise ValueError(f'Unknown appearance: {self.appearance}')
+
+    @property
+    def all_external_squares(self) -> tuple[Square, ...]:
+        if self.external_squares:
+            return tuple(sq for sq in self.external_squares if sq is not None and sq.area > 0)
+        if self.external_square is not None and self.external_square.area > 0:
+            return (self.external_square,)
+        return ()
+
+    @property
+    def all_wrist_squares(self) -> tuple[Square, ...]:
+        if self.wrist_squares:
+            return tuple(sq for sq in self.wrist_squares if sq is not None and sq.area > 0)
+        if self.wrist_square is not None and self.wrist_square.area > 0:
+            return (self.wrist_square,)
+        return ()
 
 
 @dataclass
@@ -78,11 +143,14 @@ def stage2_image_intervention(policy, step_provider, output_dir, save_every_n_st
             changed = resized.clone()
 
             if key == 'observation.images.image':
-                sq = intervention.external_square
-                if sq is not None:
-                    sq.validate(512, 512)
-                    x0, y0, x1, y1 = sq.bbox
-                    changed[:, :, y0:y1, x0:x1] = GRAY_FLOAT
+                for sq in intervention.all_external_squares:
+                    _apply_patch_tensor(
+                        changed,
+                        resized,
+                        sq,
+                        intervention.appearance,
+                        intervention.ext_fill_rgb,
+                    )
                 captured['external'] = (resized, changed)
                 return changed
 
@@ -93,11 +161,14 @@ def stage2_image_intervention(policy, step_provider, output_dir, save_every_n_st
             elif wmode == 'ablate_gray':
                 changed[:, :, :, :] = GRAY_FLOAT
             elif wmode == 'mask':
-                wsq = intervention.wrist_square
-                if wsq is not None:
-                    wsq.validate(512, 512)
-                    x0, y0, x1, y1 = wsq.bbox
-                    changed[:, :, y0:y1, x0:x1] = GRAY_FLOAT
+                for sq in intervention.all_wrist_squares:
+                    _apply_patch_tensor(
+                        changed,
+                        resized,
+                        sq,
+                        intervention.appearance,
+                        intervention.wrist_fill_rgb,
+                    )
             elif wmode == 'ablate_pad':
                 # Masked tensor will be replaced with -1.0 and mask=False after original_prepare.
                 pass
@@ -116,16 +187,44 @@ def stage2_image_intervention(policy, step_provider, output_dir, save_every_n_st
             captured['wrist'] = (wrist_orig, wrist_masked_vis)
 
         # Verify normalized tensors on EVERY call
-        ext_sq = intervention.external_square
-        if ext_sq is not None and ext_sq.area > 0:
-            x0, y0, x1, y1 = ext_sq.bbox
-            assert torch.allclose(
-                images[0][:, :, y0:y1, x0:x1],
-                _expected_siglip_gray(images[0][:, :, y0:y1, x0:x1]),
-            )
+        assert torch.isfinite(images[0]).all() and torch.isfinite(images[1]).all()
+        assert float(images[0].min()) >= -1.001 and float(images[0].max()) <= 1.001
+        assert float(images[1].min()) >= -1.001 and float(images[1].max()) <= 1.001
+
+        ext_sqs = intervention.all_external_squares
+        ext_sq = (
+            intervention.external_square
+            if intervention.external_square is not None
+            else (ext_sqs[0] if ext_sqs else None)
+        )
+        app = intervention.appearance
+        if ext_sqs:
+            ext_orig, ext_chg = captured['external']
+            outside = torch.ones((512, 512), dtype=torch.bool)
+            for sq in ext_sqs:
+                x0, y0, x1, y1 = sq.bbox
+                outside[y0:y1, x0:x1] = False
+                if app == 'gray':
+                    assert torch.allclose(
+                        images[0][:, :, y0:y1, x0:x1],
+                        _expected_siglip_gray(images[0][:, :, y0:y1, x0:x1]),
+                    )
+                elif app == 'table_fill':
+                    rgb = intervention.ext_fill_rgb or (GRAY_FLOAT, GRAY_FLOAT, GRAY_FLOAT)
+                    assert torch.allclose(
+                        images[0][:, :, y0:y1, x0:x1],
+                        _expected_siglip_rgb(images[0][:, :, y0:y1, x0:x1], rgb),
+                    )
+            assert torch.equal(ext_chg[:, :, outside], ext_orig[:, :, outside])
         assert bool(masks[0].all().item()) is True
 
         wmode = intervention.wrist_mode
+        wr_sqs = intervention.all_wrist_squares
+        wr_sq = (
+            intervention.wrist_square
+            if intervention.wrist_square is not None
+            else (wr_sqs[0] if wr_sqs else None)
+        )
         if wmode == 'ablate_pad':
             assert bool(masks[1].any().item()) is False
             assert torch.all(images[1] == -1.0)
@@ -134,13 +233,24 @@ def stage2_image_intervention(policy, step_provider, output_dir, save_every_n_st
             assert torch.allclose(images[1], _expected_siglip_gray(images[1]))
         elif wmode == 'mask':
             assert bool(masks[1].all().item()) is True
-            wsq = intervention.wrist_square
-            if wsq is not None and wsq.area > 0:
-                x0, y0, x1, y1 = wsq.bbox
-                assert torch.allclose(
-                    images[1][:, :, y0:y1, x0:x1],
-                    _expected_siglip_gray(images[1][:, :, y0:y1, x0:x1]),
-                )
+            if wr_sqs:
+                wr_orig, wr_chg = captured['wrist']
+                outside = torch.ones((512, 512), dtype=torch.bool)
+                for sq in wr_sqs:
+                    x0, y0, x1, y1 = sq.bbox
+                    outside[y0:y1, x0:x1] = False
+                    if app == 'gray':
+                        assert torch.allclose(
+                            images[1][:, :, y0:y1, x0:x1],
+                            _expected_siglip_gray(images[1][:, :, y0:y1, x0:x1]),
+                        )
+                    elif app == 'table_fill':
+                        rgb = intervention.wrist_fill_rgb or (GRAY_FLOAT, GRAY_FLOAT, GRAY_FLOAT)
+                        assert torch.allclose(
+                            images[1][:, :, y0:y1, x0:x1],
+                            _expected_siglip_rgb(images[1][:, :, y0:y1, x0:x1], rgb),
+                        )
+                assert torch.equal(wr_chg[:, :, outside], wr_orig[:, :, outside])
         else:
             assert bool(masks[1].all().item()) is True
 
@@ -153,9 +263,14 @@ def stage2_image_intervention(policy, step_provider, output_dir, save_every_n_st
             _save_frame_pair(output_dir, f'{prefix}wrist', wr_orig, wr_chg)
             if step_idx == 0:
                 info = {
+                    'appearance': app,
+                    'ext_fill_rgb': list(intervention.ext_fill_rgb) if intervention.ext_fill_rgb is not None else None,
+                    'wrist_fill_rgb': list(intervention.wrist_fill_rgb) if intervention.wrist_fill_rgb is not None else None,
                     'external_square': None if ext_sq is None else ext_sq.to_dict(),
+                    'external_squares': [sq.to_dict() for sq in ext_sqs],
                     'wrist_mode': wmode,
-                    'wrist_square': None if intervention.wrist_square is None else intervention.wrist_square.to_dict(),
+                    'wrist_square': None if wr_sq is None else wr_sq.to_dict(),
+                    'wrist_squares': [sq.to_dict() for sq in wr_sqs],
                     'img_masks': [bool(masks[0].all().item()), bool(masks[1].all().item())],
                     'wrist_normalized_fill': -1.0 if wmode == 'ablate_pad' else None,
                 }
@@ -164,8 +279,10 @@ def stage2_image_intervention(policy, step_provider, output_dir, save_every_n_st
         handle.step_records.append({
             'step_idx': step_idx,
             'external_square': None if ext_sq is None else ext_sq.to_dict(),
+            'external_squares': [sq.to_dict() for sq in ext_sqs],
             'wrist_mode': wmode,
-            'wrist_square': None if intervention.wrist_square is None else intervention.wrist_square.to_dict(),
+            'wrist_square': None if wr_sq is None else wr_sq.to_dict(),
+            'wrist_squares': [sq.to_dict() for sq in wr_sqs],
             'telemetry': intervention.telemetry,
         })
         handle.call_count += 1

@@ -11,18 +11,38 @@ VALID_STATUSES = {'success', 'valid_task_failure', 'task_timeout'}
 GRAY_FLOAT = np.float32(128.0 / 255.0)
 
 
-def _verify_square_array(original, masked, bbox):
-    if bbox is None:
+def _verify_squares_array(original, masked, bboxes, appearance='gray', fill_rgb=None):
+    if not bboxes:
         if not np.array_equal(original, masked):
             raise ValueError('Unmasked camera tensor was modified')
         return
-    x0, y0, x1, y1 = bbox
     outside = np.ones((512, 512), dtype=bool)
-    outside[y0:y1, x0:x1] = False
+    for x0, y0, x1, y1 in bboxes:
+        outside[y0:y1, x0:x1] = False
     if not np.array_equal(original[outside], masked[outside]):
-        raise ValueError('Pixels outside mask bbox were modified')
-    if not np.all(masked[y0:y1, x0:x1] == GRAY_FLOAT):
-        raise ValueError('Masked region pixels do not equal float32(128/255)')
+        raise ValueError('Pixels outside mask bboxes were modified')
+    for x0, y0, x1, y1 in bboxes:
+        patch = masked[y0:y1, x0:x1]
+        if appearance == 'gray':
+            if not np.all(patch == GRAY_FLOAT):
+                raise ValueError('Masked region pixels do not equal float32(128/255)')
+        elif appearance == 'table_fill':
+            rgb = fill_rgb if fill_rgb is not None else [GRAY_FLOAT, GRAY_FLOAT, GRAY_FLOAT]
+            expected = np.asarray(rgb, dtype=np.float32).reshape(1, 1, 3)
+            if not np.allclose(patch, expected, atol=1e-5):
+                raise ValueError('Masked region pixels do not match recorded table_fill RGB')
+        elif appearance == 'blur':
+            if not np.isfinite(patch).all() or patch.min() < -1e-5 or patch.max() > 1.0 + 1e-5:
+                raise ValueError('Blurred patch out of [0, 1] range')
+            orig_patch = original[y0:y1, x0:x1]
+            if float(orig_patch.std()) > 0.01 and np.array_equal(orig_patch, patch):
+                raise ValueError('Blurred patch is identical to original despite non-constant input')
+        else:
+            raise ValueError(f'Unknown mask appearance {appearance}')
+
+
+def _verify_square_array(original, masked, bbox, appearance='gray', fill_rgb=None):
+    _verify_squares_array(original, masked, [] if bbox is None else [bbox], appearance=appearance, fill_rgb=fill_rgb)
 
 
 def verify(root, require_complete=True):
@@ -90,9 +110,18 @@ def verify(root, require_complete=True):
             wr_orig = np.load(p / 'wrist_original_rgb_float.npy')
             wr_mask = np.load(p / 'wrist_masked_rgb_float.npy')
             ffi = json.loads((p / 'first_frame_intervention.json').read_text())
+            appearance = ffi.get('appearance', row.get('mask_appearance', 'gray'))
 
-            ext_sq = ffi['external_square']
-            _verify_square_array(ext_orig, ext_mask, None if ext_sq is None else ext_sq['bbox'])
+            ext_bboxes = [sq['bbox'] for sq in ffi.get('external_squares', [])]
+            if not ext_bboxes and ffi['external_square'] is not None:
+                ext_bboxes = [ffi['external_square']['bbox']]
+            _verify_squares_array(
+                ext_orig,
+                ext_mask,
+                ext_bboxes,
+                appearance=appearance,
+                fill_rgb=ffi.get('ext_fill_rgb'),
+            )
 
             wmode = ffi['wrist_mode']
             assert wmode == row['wrist_mode']
@@ -111,8 +140,16 @@ def verify(root, require_complete=True):
                     raise ValueError(f'Wrist ablate_pad visual mask is not zeroed in {p}')
             elif wmode == 'mask':
                 assert ffi['img_masks'] == [True, True]
-                wsq = ffi['wrist_square']
-                _verify_square_array(wr_orig, wr_mask, None if wsq is None else wsq['bbox'])
+                wr_bboxes = [sq['bbox'] for sq in ffi.get('wrist_squares', [])]
+                if not wr_bboxes and ffi['wrist_square'] is not None:
+                    wr_bboxes = [ffi['wrist_square']['bbox']]
+                _verify_squares_array(
+                    wr_orig,
+                    wr_mask,
+                    wr_bboxes,
+                    appearance=appearance,
+                    fill_rgb=ffi.get('wrist_fill_rgb'),
+                )
             else:
                 raise ValueError(f'Unknown wrist_mode {wmode}')
 
@@ -136,19 +173,37 @@ def verify(root, require_complete=True):
 
         # Area matching check between background conditions and matched target conditions (if both present)
         targets_by_key = {
-            (r['target_role'], r['requested_coverage'], r['mask_placement'], r['camera_mode']): r
+            (
+                r['target_role'],
+                r['requested_coverage'],
+                r.get('side_scale', 1.0),
+                r['mask_placement'],
+                r['camera_mode'],
+                r.get('mask_appearance', 'gray'),
+            ): r
             for r in group_rows if r['condition_kind'] == 'target'
         }
         for r in group_rows:
             if r['condition_kind'] != 'background':
                 continue
-            bg_sq = r['mask_geometry']['external_square']
-            ref_sq = r['mask_geometry']['external']['target_reference']
-            assert bg_sq['side'] == ref_sq['side'] and bg_sq['pixel_area'] == ref_sq['pixel_area']
-            match_key = (r['target_role'], r['requested_coverage'], r['mask_placement'], r['camera_mode'])
+            mg = r['mask_geometry']
+            bg_sqs = mg.get('external_squares') or [mg['external_square']]
+            ref_sqs = mg.get('external_target_squares') or [mg['external']['target_reference']]
+            assert [s['side'] for s in bg_sqs] == [s['side'] for s in ref_sqs]
+            assert [s['pixel_area'] for s in bg_sqs] == [s['pixel_area'] for s in ref_sqs]
+            match_key = (
+                r['target_role'],
+                r['requested_coverage'],
+                r.get('side_scale', 1.0),
+                r['mask_placement'],
+                r['camera_mode'],
+                r.get('mask_appearance', 'gray'),
+            )
             if match_key in targets_by_key:
-                t_sq = targets_by_key[match_key]['mask_geometry']['external_square']
-                assert bg_sq['side'] == t_sq['side'] and bg_sq['pixel_area'] == t_sq['pixel_area']
+                t_mg = targets_by_key[match_key]['mask_geometry']
+                t_sqs = t_mg.get('external_squares') or [t_mg['external_square']]
+                assert [s['side'] for s in bg_sqs] == [s['side'] for s in t_sqs]
+                assert [s['pixel_area'] for s in bg_sqs] == [s['pixel_area'] for s in t_sqs]
 
         blocks.append({
             'suite': group[0],

@@ -1,0 +1,2013 @@
+{
+  "bootstrap_replicates": 10000,
+  "bootstrap_seed": 20261115,
+  "conditions": [
+    {
+      "condition": "B_High",
+      "kind": "background",
+      "target_role": "both_separate",
+      "requested_coverage": 1.0,
+      "is_diagnostic": true,
+      "side_scale": 1.15,
+      "camera_mode": "dual_camera_mask",
+      "temporal_mode": "static_initial",
+      "mask_placement": "min_overlap_square",
+      "mask_appearance": "table_fill",
+      "background_anchor_id": "bg_0"
+    },
+    {
+      "condition": "B_Low",
+      "kind": "background",
+      "target_role": "both_separate",
+      "requested_coverage": 0.5,
+      "is_diagnostic": false,
+      "side_scale": 1.0,
+      "camera_mode": "dual_camera_mask",
+      "temporal_mode": "static_initial",
+      "mask_placement": "min_overlap_square",
+      "mask_appearance": "table_fill",
+      "background_anchor_id": "bg_0"
+    },
+    {
+      "condition": "B_Med",
+      "kind": "background",
+      "target_role": "both_separate",
+      "requested_coverage": 0.75,
+      "is_diagnostic": false,
+      "side_scale": 1.0,
+      "camera_mode": "dual_camera_mask",
+      "temporal_mode": "static_initial",
+      "mask_placement": "min_overlap_square",
+      "mask_appearance": "table_fill",
+      "background_anchor_id": "bg_0"
+    },
+    {
+      "condition": "Baseline",
+      "kind": "baseline",
+      "target_role": null,
+      "requested_coverage": null,
+      "is_diagnostic": false,
+      "side_scale": 1.0,
+      "camera_mode": "external_only",
+      "temporal_mode": "static_initial",
+      "mask_placement": "min_overlap_square",
+      "mask_appearance": "table_fill",
+      "background_anchor_id": null
+    },
+    {
+      "condition": "T_High",
+      "kind": "target",
+      "target_role": "both_separate",
+      "requested_coverage": 1.0,
+      "is_diagnostic": true,
+      "side_scale": 1.15,
+      "camera_mode": "dual_camera_mask",
+      "temporal_mode": "static_initial",
+      "mask_placement": "min_overlap_square",
+      "mask_appearance": "table_fill",
+      "background_anchor_id": null
+    },
+    {
+      "condition": "T_Low",
+      "kind": "target",
+      "target_role": "both_separate",
+      "requested_coverage": 0.5,
+      "is_diagnostic": false,
+      "side_scale": 1.0,
+      "camera_mode": "dual_camera_mask",
+      "temporal_mode": "static_initial",
+      "mask_placement": "min_overlap_square",
+      "mask_appearance": "table_fill",
+      "background_anchor_id": null
+    },
+    {
+      "condition": "T_Med",
+      "kind": "target",
+      "target_role": "both_separate",
+      "requested_coverage": 0.75,
+      "is_diagnostic": false,
+      "side_scale": 1.0,
+      "camera_mode": "dual_camera_mask",
+      "temporal_mode": "static_initial",
+      "mask_placement": "min_overlap_square",
+      "mask_appearance": "table_fill",
+      "background_anchor_id": null
+    }
+  ],
+  "primary_conditions": [
+    "B_Low",
+    "B_Med",
+    "Baseline",
+    "T_Low",
+    "T_Med"
+  ],
+  "diagnostic_conditions": [
+    "B_High",
+    "T_High"
+  ],
+  "task_success": {
+    "per_task": {
+      "libero_spatial:0": {
+        "n_blocks": 10,
+        "rates": {
+          "B_High": 0.7,
+          "B_Low": 0.7,
+          "B_Med": 0.7,
+          "Baseline": 0.7,
+          "T_High": 0.2,
+          "T_Low": 0.8,
+          "T_Med": 0.7
+        },
+        "rate_ci95": {
+          "B_High": [
+            0.4,
+            1.0
+          ],
+          "B_Low": [
+            0.4,
+            1.0
+          ],
+          "B_Med": [
+            0.4,
+            1.0
+          ],
+          "Baseline": [
+            0.4,
+            1.0
+          ],
+          "T_High": [
+            0.0,
+            0.5
+          ],
+          "T_Low": [
+            0.5,
+            1.0
+          ],
+          "T_Med": [
+            0.4,
+            1.0
+          ]
+        },
+        "matched_bg_minus_target_gaps": {
+          "B_Low - T_Low": {
+            "point": -0.10000000000000009,
+            "ci95": [
+              -0.30000000000000004,
+              0.0
+            ],
+            "n_b_only": 0,
+            "n_t_only": 1,
+            "mcnemar_exact_p": 1.0
+          },
+          "B_Med - T_Med": {
+            "point": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n_b_only": 0,
+            "n_t_only": 0,
+            "mcnemar_exact_p": 1.0
+          },
+          "B_High - T_High": {
+            "point": 0.49999999999999994,
+            "ci95": [
+              0.09999999999999998,
+              0.9
+            ],
+            "n_b_only": 6,
+            "n_t_only": 1,
+            "mcnemar_exact_p": 0.125
+          }
+        }
+      },
+      "libero_spatial:1": {
+        "n_blocks": 10,
+        "rates": {
+          "B_High": 0.2,
+          "B_Low": 0.5,
+          "B_Med": 0.4,
+          "Baseline": 0.6,
+          "T_High": 0.8,
+          "T_Low": 0.8,
+          "T_Med": 0.8
+        },
+        "rate_ci95": {
+          "B_High": [
+            0.0,
+            0.5
+          ],
+          "B_Low": [
+            0.2,
+            0.8
+          ],
+          "B_Med": [
+            0.1,
+            0.7
+          ],
+          "Baseline": [
+            0.3,
+            0.9
+          ],
+          "T_High": [
+            0.5,
+            1.0
+          ],
+          "T_Low": [
+            0.5,
+            1.0
+          ],
+          "T_Med": [
+            0.5,
+            1.0
+          ]
+        },
+        "matched_bg_minus_target_gaps": {
+          "B_Low - T_Low": {
+            "point": -0.30000000000000004,
+            "ci95": [
+              -0.7,
+              0.09999999999999998
+            ],
+            "n_b_only": 1,
+            "n_t_only": 4,
+            "mcnemar_exact_p": 0.375
+          },
+          "B_Med - T_Med": {
+            "point": -0.4,
+            "ci95": [
+              -0.9,
+              0.09999999999999998
+            ],
+            "n_b_only": 2,
+            "n_t_only": 6,
+            "mcnemar_exact_p": 0.2890625
+          },
+          "B_High - T_High": {
+            "point": -0.6000000000000001,
+            "ci95": [
+              -1.0,
+              -0.09999999999999998
+            ],
+            "n_b_only": 1,
+            "n_t_only": 7,
+            "mcnemar_exact_p": 0.0703125
+          }
+        }
+      },
+      "libero_spatial:2": {
+        "n_blocks": 10,
+        "rates": {
+          "B_High": 0.9,
+          "B_Low": 1.0,
+          "B_Med": 0.8,
+          "Baseline": 0.8,
+          "T_High": 0.6,
+          "T_Low": 0.6,
+          "T_Med": 0.8
+        },
+        "rate_ci95": {
+          "B_High": [
+            0.7,
+            1.0
+          ],
+          "B_Low": [
+            1.0,
+            1.0
+          ],
+          "B_Med": [
+            0.5,
+            1.0
+          ],
+          "Baseline": [
+            0.5,
+            1.0
+          ],
+          "T_High": [
+            0.3,
+            0.9
+          ],
+          "T_Low": [
+            0.3,
+            0.9
+          ],
+          "T_Med": [
+            0.5,
+            1.0
+          ]
+        },
+        "matched_bg_minus_target_gaps": {
+          "B_Low - T_Low": {
+            "point": 0.4,
+            "ci95": [
+              0.09999999999999998,
+              0.7
+            ],
+            "n_b_only": 4,
+            "n_t_only": 0,
+            "mcnemar_exact_p": 0.125
+          },
+          "B_Med - T_Med": {
+            "point": 0.0,
+            "ci95": [
+              -0.30000000000000004,
+              0.30000000000000004
+            ],
+            "n_b_only": 1,
+            "n_t_only": 1,
+            "mcnemar_exact_p": 1.0
+          },
+          "B_High - T_High": {
+            "point": 0.30000000000000004,
+            "ci95": [
+              -0.10000000000000009,
+              0.7
+            ],
+            "n_b_only": 4,
+            "n_t_only": 1,
+            "mcnemar_exact_p": 0.375
+          }
+        }
+      },
+      "libero_spatial:3": {
+        "n_blocks": 10,
+        "rates": {
+          "B_High": 1.0,
+          "B_Low": 1.0,
+          "B_Med": 1.0,
+          "Baseline": 1.0,
+          "T_High": 0.1,
+          "T_Low": 0.8,
+          "T_Med": 0.1
+        },
+        "rate_ci95": {
+          "B_High": [
+            1.0,
+            1.0
+          ],
+          "B_Low": [
+            1.0,
+            1.0
+          ],
+          "B_Med": [
+            1.0,
+            1.0
+          ],
+          "Baseline": [
+            1.0,
+            1.0
+          ],
+          "T_High": [
+            0.0,
+            0.3
+          ],
+          "T_Low": [
+            0.5,
+            1.0
+          ],
+          "T_Med": [
+            0.0,
+            0.3
+          ]
+        },
+        "matched_bg_minus_target_gaps": {
+          "B_Low - T_Low": {
+            "point": 0.19999999999999996,
+            "ci95": [
+              0.0,
+              0.5
+            ],
+            "n_b_only": 2,
+            "n_t_only": 0,
+            "mcnemar_exact_p": 0.5
+          },
+          "B_Med - T_Med": {
+            "point": 0.9,
+            "ci95": [
+              0.7,
+              1.0
+            ],
+            "n_b_only": 9,
+            "n_t_only": 0,
+            "mcnemar_exact_p": 0.00390625
+          },
+          "B_High - T_High": {
+            "point": 0.9,
+            "ci95": [
+              0.7,
+              1.0
+            ],
+            "n_b_only": 9,
+            "n_t_only": 0,
+            "mcnemar_exact_p": 0.00390625
+          }
+        }
+      }
+    },
+    "equal_task_average": {
+      "rates": {
+        "B_High": 0.7,
+        "B_Low": 0.8,
+        "B_Med": 0.7250000000000001,
+        "Baseline": 0.7749999999999999,
+        "T_High": 0.42500000000000004,
+        "T_Low": 0.75,
+        "T_Med": 0.6
+      },
+      "rate_ci95": {
+        "B_High": [
+          0.6,
+          0.8
+        ],
+        "B_Low": [
+          0.7,
+          0.9
+        ],
+        "B_Med": [
+          0.6,
+          0.85
+        ],
+        "Baseline": [
+          0.65,
+          0.9
+        ],
+        "T_High": [
+          0.3,
+          0.55
+        ],
+        "T_Low": [
+          0.6000000000000001,
+          0.875
+        ],
+        "T_Med": [
+          0.475,
+          0.725
+        ]
+      },
+      "matched_bg_minus_target_gaps": {
+        "B_Low - T_Low": {
+          "point": 0.050000000000000044,
+          "ci95": [
+            -0.09999999999999998,
+            0.19999999999999996
+          ],
+          "n_b_only": 7,
+          "n_t_only": 5,
+          "mcnemar_exact_p": 0.7744140625
+        },
+        "B_Med - T_Med": {
+          "point": 0.1250000000000001,
+          "ci95": [
+            -0.025000000000000022,
+            0.275
+          ],
+          "n_b_only": 12,
+          "n_t_only": 7,
+          "mcnemar_exact_p": 0.359283447265625
+        },
+        "B_High - T_High": {
+          "point": 0.2749999999999999,
+          "ci95": [
+            0.09999999999999998,
+            0.45000000000000007
+          ],
+          "n_b_only": 20,
+          "n_t_only": 9,
+          "mcnemar_exact_p": 0.06142834573984146
+        }
+      },
+      "baseline_minus_condition": {
+        "Baseline - B_High": {
+          "point": 0.07499999999999996,
+          "ci95": [
+            -0.050000000000000044,
+            0.20000000000000007
+          ],
+          "n_baseline_only": 6,
+          "n_cond_only": 3,
+          "mcnemar_exact_p": 0.5078125
+        },
+        "Baseline - B_Low": {
+          "point": -0.025000000000000133,
+          "ci95": [
+            -0.125,
+            0.07500000000000007
+          ],
+          "n_baseline_only": 2,
+          "n_cond_only": 3,
+          "mcnemar_exact_p": 1.0
+        },
+        "Baseline - B_Med": {
+          "point": 0.04999999999999982,
+          "ci95": [
+            -0.07500000000000007,
+            0.17500000000000004
+          ],
+          "n_baseline_only": 5,
+          "n_cond_only": 3,
+          "mcnemar_exact_p": 0.7265625
+        },
+        "Baseline - T_High": {
+          "point": 0.34999999999999987,
+          "ci95": [
+            0.1743750000000004,
+            0.5499999999999999
+          ],
+          "n_baseline_only": 20,
+          "n_cond_only": 6,
+          "mcnemar_exact_p": 0.009355306625366211
+        },
+        "Baseline - T_Low": {
+          "point": 0.02499999999999991,
+          "ci95": [
+            -0.125,
+            0.17500000000000004
+          ],
+          "n_baseline_only": 6,
+          "n_cond_only": 5,
+          "mcnemar_exact_p": 1.0
+        },
+        "Baseline - T_Med": {
+          "point": 0.17499999999999993,
+          "ci95": [
+            0.02499999999999991,
+            0.32500000000000007
+          ],
+          "n_baseline_only": 13,
+          "n_cond_only": 6,
+          "mcnemar_exact_p": 0.1670684814453125
+        }
+      },
+      "rq2_severity_interaction": {
+        "low_pair": [
+          "B_Low",
+          "T_Low"
+        ],
+        "high_pair": [
+          "B_High",
+          "T_High"
+        ],
+        "high_minus_low_interaction": {
+          "point": 0.22499999999999987,
+          "ci95": [
+            0.04999999999999993,
+            0.4000000000000001
+          ],
+          "bootstrap_two_sided_p": 0.018,
+          "paired_sign_flip_p": 0.0905,
+          "n_permutations": 10000
+        },
+        "med_pair": [
+          "B_Med",
+          "T_Med"
+        ],
+        "linear_slope_diff": {
+          "coverages": [
+            0.5,
+            0.75,
+            1.0
+          ],
+          "bg_slope": -0.20000000000000018,
+          "target_slope": -0.6499999999999999,
+          "slope_diff_bg_minus_target": 0.44999999999999973,
+          "ci95": [
+            0.09999999999999987,
+            0.8000000000000002
+          ],
+          "bootstrap_two_sided_p": 0.018
+        }
+      }
+    }
+  },
+  "grasp_success": {
+    "per_task": {
+      "libero_spatial:0": {
+        "n_blocks": 10,
+        "rates": {
+          "B_High": 0.8,
+          "B_Low": 0.7,
+          "B_Med": 0.7,
+          "Baseline": 0.7,
+          "T_High": 0.3,
+          "T_Low": 0.9,
+          "T_Med": 0.9
+        },
+        "rate_ci95": {
+          "B_High": [
+            0.5,
+            1.0
+          ],
+          "B_Low": [
+            0.4,
+            1.0
+          ],
+          "B_Med": [
+            0.4,
+            1.0
+          ],
+          "Baseline": [
+            0.4,
+            1.0
+          ],
+          "T_High": [
+            0.0,
+            0.6
+          ],
+          "T_Low": [
+            0.7,
+            1.0
+          ],
+          "T_Med": [
+            0.7,
+            1.0
+          ]
+        },
+        "matched_bg_minus_target_gaps": {
+          "B_Low - T_Low": {
+            "point": -0.20000000000000007,
+            "ci95": [
+              -0.5,
+              0.0
+            ],
+            "n_b_only": 0,
+            "n_t_only": 2,
+            "mcnemar_exact_p": 0.5
+          },
+          "B_Med - T_Med": {
+            "point": -0.20000000000000007,
+            "ci95": [
+              -0.5,
+              0.0
+            ],
+            "n_b_only": 0,
+            "n_t_only": 2,
+            "mcnemar_exact_p": 0.5
+          },
+          "B_High - T_High": {
+            "point": 0.5,
+            "ci95": [
+              0.09999999999999998,
+              0.9
+            ],
+            "n_b_only": 6,
+            "n_t_only": 1,
+            "mcnemar_exact_p": 0.125
+          }
+        }
+      },
+      "libero_spatial:1": {
+        "n_blocks": 10,
+        "rates": {
+          "B_High": 0.3,
+          "B_Low": 0.7,
+          "B_Med": 0.7,
+          "Baseline": 0.6,
+          "T_High": 1.0,
+          "T_Low": 1.0,
+          "T_Med": 1.0
+        },
+        "rate_ci95": {
+          "B_High": [
+            0.0,
+            0.6
+          ],
+          "B_Low": [
+            0.4,
+            1.0
+          ],
+          "B_Med": [
+            0.4,
+            1.0
+          ],
+          "Baseline": [
+            0.3,
+            0.9
+          ],
+          "T_High": [
+            1.0,
+            1.0
+          ],
+          "T_Low": [
+            1.0,
+            1.0
+          ],
+          "T_Med": [
+            1.0,
+            1.0
+          ]
+        },
+        "matched_bg_minus_target_gaps": {
+          "B_Low - T_Low": {
+            "point": -0.30000000000000004,
+            "ci95": [
+              -0.6,
+              0.0
+            ],
+            "n_b_only": 0,
+            "n_t_only": 3,
+            "mcnemar_exact_p": 0.25
+          },
+          "B_Med - T_Med": {
+            "point": -0.30000000000000004,
+            "ci95": [
+              -0.6,
+              0.0
+            ],
+            "n_b_only": 0,
+            "n_t_only": 3,
+            "mcnemar_exact_p": 0.25
+          },
+          "B_High - T_High": {
+            "point": -0.7,
+            "ci95": [
+              -1.0,
+              -0.4
+            ],
+            "n_b_only": 0,
+            "n_t_only": 7,
+            "mcnemar_exact_p": 0.015625
+          }
+        }
+      },
+      "libero_spatial:2": {
+        "n_blocks": 10,
+        "rates": {
+          "B_High": 1.0,
+          "B_Low": 1.0,
+          "B_Med": 1.0,
+          "Baseline": 1.0,
+          "T_High": 0.8,
+          "T_Low": 1.0,
+          "T_Med": 1.0
+        },
+        "rate_ci95": {
+          "B_High": [
+            1.0,
+            1.0
+          ],
+          "B_Low": [
+            1.0,
+            1.0
+          ],
+          "B_Med": [
+            1.0,
+            1.0
+          ],
+          "Baseline": [
+            1.0,
+            1.0
+          ],
+          "T_High": [
+            0.5,
+            1.0
+          ],
+          "T_Low": [
+            1.0,
+            1.0
+          ],
+          "T_Med": [
+            1.0,
+            1.0
+          ]
+        },
+        "matched_bg_minus_target_gaps": {
+          "B_Low - T_Low": {
+            "point": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n_b_only": 0,
+            "n_t_only": 0,
+            "mcnemar_exact_p": 1.0
+          },
+          "B_Med - T_Med": {
+            "point": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n_b_only": 0,
+            "n_t_only": 0,
+            "mcnemar_exact_p": 1.0
+          },
+          "B_High - T_High": {
+            "point": 0.19999999999999996,
+            "ci95": [
+              0.0,
+              0.5
+            ],
+            "n_b_only": 2,
+            "n_t_only": 0,
+            "mcnemar_exact_p": 0.5
+          }
+        }
+      },
+      "libero_spatial:3": {
+        "n_blocks": 10,
+        "rates": {
+          "B_High": 1.0,
+          "B_Low": 1.0,
+          "B_Med": 1.0,
+          "Baseline": 1.0,
+          "T_High": 0.2,
+          "T_Low": 1.0,
+          "T_Med": 1.0
+        },
+        "rate_ci95": {
+          "B_High": [
+            1.0,
+            1.0
+          ],
+          "B_Low": [
+            1.0,
+            1.0
+          ],
+          "B_Med": [
+            1.0,
+            1.0
+          ],
+          "Baseline": [
+            1.0,
+            1.0
+          ],
+          "T_High": [
+            0.0,
+            0.5
+          ],
+          "T_Low": [
+            1.0,
+            1.0
+          ],
+          "T_Med": [
+            1.0,
+            1.0
+          ]
+        },
+        "matched_bg_minus_target_gaps": {
+          "B_Low - T_Low": {
+            "point": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n_b_only": 0,
+            "n_t_only": 0,
+            "mcnemar_exact_p": 1.0
+          },
+          "B_Med - T_Med": {
+            "point": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n_b_only": 0,
+            "n_t_only": 0,
+            "mcnemar_exact_p": 1.0
+          },
+          "B_High - T_High": {
+            "point": 0.8,
+            "ci95": [
+              0.5,
+              1.0
+            ],
+            "n_b_only": 8,
+            "n_t_only": 0,
+            "mcnemar_exact_p": 0.0078125
+          }
+        }
+      }
+    },
+    "equal_task_average": {
+      "rates": {
+        "B_High": 0.775,
+        "B_Low": 0.85,
+        "B_Med": 0.85,
+        "Baseline": 0.825,
+        "T_High": 0.5750000000000001,
+        "T_Low": 0.975,
+        "T_Med": 0.975
+      },
+      "rate_ci95": {
+        "B_High": [
+          0.675,
+          0.875
+        ],
+        "B_Low": [
+          0.75,
+          0.95
+        ],
+        "B_Med": [
+          0.75,
+          0.95
+        ],
+        "Baseline": [
+          0.725,
+          0.925
+        ],
+        "T_High": [
+          0.475,
+          0.7
+        ],
+        "T_Low": [
+          0.925,
+          1.0
+        ],
+        "T_Med": [
+          0.925,
+          1.0
+        ]
+      },
+      "matched_bg_minus_target_gaps": {
+        "B_Low - T_Low": {
+          "point": -0.125,
+          "ci95": [
+            -0.22499999999999998,
+            -0.04999999999999993
+          ],
+          "n_b_only": 0,
+          "n_t_only": 5,
+          "mcnemar_exact_p": 0.0625
+        },
+        "B_Med - T_Med": {
+          "point": -0.125,
+          "ci95": [
+            -0.22499999999999998,
+            -0.04999999999999993
+          ],
+          "n_b_only": 0,
+          "n_t_only": 5,
+          "mcnemar_exact_p": 0.0625
+        },
+        "B_High - T_High": {
+          "point": 0.19999999999999996,
+          "ci95": [
+            0.04999999999999993,
+            0.35
+          ],
+          "n_b_only": 16,
+          "n_t_only": 8,
+          "mcnemar_exact_p": 0.15158963203430176
+        }
+      },
+      "baseline_minus_condition": {
+        "Baseline - B_High": {
+          "point": 0.04999999999999993,
+          "ci95": [
+            -0.07499999999999996,
+            0.15000000000000002
+          ],
+          "n_baseline_only": 4,
+          "n_cond_only": 2,
+          "mcnemar_exact_p": 0.6875
+        },
+        "Baseline - B_Low": {
+          "point": -0.025000000000000022,
+          "ci95": [
+            -0.10000000000000009,
+            0.050000000000000044
+          ],
+          "n_baseline_only": 1,
+          "n_cond_only": 2,
+          "mcnemar_exact_p": 1.0
+        },
+        "Baseline - B_Med": {
+          "point": -0.025000000000000022,
+          "ci95": [
+            -0.07500000000000007,
+            0.0
+          ],
+          "n_baseline_only": 0,
+          "n_cond_only": 1,
+          "mcnemar_exact_p": 1.0
+        },
+        "Baseline - T_High": {
+          "point": 0.2499999999999999,
+          "ci95": [
+            0.07499999999999996,
+            0.42499999999999993
+          ],
+          "n_baseline_only": 16,
+          "n_cond_only": 6,
+          "mcnemar_exact_p": 0.052478790283203125
+        },
+        "Baseline - T_Low": {
+          "point": -0.15000000000000002,
+          "ci95": [
+            -0.25,
+            -0.050000000000000044
+          ],
+          "n_baseline_only": 0,
+          "n_cond_only": 6,
+          "mcnemar_exact_p": 0.03125
+        },
+        "Baseline - T_Med": {
+          "point": -0.15000000000000002,
+          "ci95": [
+            -0.25,
+            -0.050000000000000044
+          ],
+          "n_baseline_only": 0,
+          "n_cond_only": 6,
+          "mcnemar_exact_p": 0.03125
+        }
+      },
+      "rq2_severity_interaction": {
+        "low_pair": [
+          "B_Low",
+          "T_Low"
+        ],
+        "high_pair": [
+          "B_High",
+          "T_High"
+        ],
+        "high_minus_low_interaction": {
+          "point": 0.32499999999999996,
+          "ci95": [
+            0.17500000000000004,
+            0.45000000000000007
+          ],
+          "bootstrap_two_sided_p": 0.0,
+          "paired_sign_flip_p": 0.0068,
+          "n_permutations": 10000
+        },
+        "med_pair": [
+          "B_Med",
+          "T_Med"
+        ],
+        "linear_slope_diff": {
+          "coverages": [
+            0.5,
+            0.75,
+            1.0
+          ],
+          "bg_slope": -0.1499999999999999,
+          "target_slope": -0.7999999999999998,
+          "slope_diff_bg_minus_target": 0.6499999999999999,
+          "ci95": [
+            0.3500000000000001,
+            0.9000000000000001
+          ],
+          "bootstrap_two_sided_p": 0.0
+        }
+      }
+    }
+  },
+  "grasp_then_failed_task": {
+    "per_task": {
+      "libero_spatial:0": {
+        "n_blocks": 10,
+        "rates": {
+          "B_High": 0.1,
+          "B_Low": 0.0,
+          "B_Med": 0.0,
+          "Baseline": 0.0,
+          "T_High": 0.1,
+          "T_Low": 0.1,
+          "T_Med": 0.2
+        },
+        "rate_ci95": {
+          "B_High": [
+            0.0,
+            0.3
+          ],
+          "B_Low": [
+            0.0,
+            0.0
+          ],
+          "B_Med": [
+            0.0,
+            0.0
+          ],
+          "Baseline": [
+            0.0,
+            0.0
+          ],
+          "T_High": [
+            0.0,
+            0.3
+          ],
+          "T_Low": [
+            0.0,
+            0.3
+          ],
+          "T_Med": [
+            0.0,
+            0.5
+          ]
+        },
+        "matched_bg_minus_target_gaps": {
+          "B_Low - T_Low": {
+            "point": -0.1,
+            "ci95": [
+              -0.3,
+              0.0
+            ],
+            "n_b_only": 0,
+            "n_t_only": 1,
+            "mcnemar_exact_p": 1.0
+          },
+          "B_Med - T_Med": {
+            "point": -0.2,
+            "ci95": [
+              -0.5,
+              0.0
+            ],
+            "n_b_only": 0,
+            "n_t_only": 2,
+            "mcnemar_exact_p": 0.5
+          },
+          "B_High - T_High": {
+            "point": 0.0,
+            "ci95": [
+              -0.3,
+              0.3
+            ],
+            "n_b_only": 1,
+            "n_t_only": 1,
+            "mcnemar_exact_p": 1.0
+          }
+        }
+      },
+      "libero_spatial:1": {
+        "n_blocks": 10,
+        "rates": {
+          "B_High": 0.1,
+          "B_Low": 0.2,
+          "B_Med": 0.3,
+          "Baseline": 0.0,
+          "T_High": 0.2,
+          "T_Low": 0.2,
+          "T_Med": 0.2
+        },
+        "rate_ci95": {
+          "B_High": [
+            0.0,
+            0.3
+          ],
+          "B_Low": [
+            0.0,
+            0.5
+          ],
+          "B_Med": [
+            0.0,
+            0.6
+          ],
+          "Baseline": [
+            0.0,
+            0.0
+          ],
+          "T_High": [
+            0.0,
+            0.5
+          ],
+          "T_Low": [
+            0.0,
+            0.5
+          ],
+          "T_Med": [
+            0.0,
+            0.5
+          ]
+        },
+        "matched_bg_minus_target_gaps": {
+          "B_Low - T_Low": {
+            "point": 0.0,
+            "ci95": [
+              -0.4,
+              0.4
+            ],
+            "n_b_only": 2,
+            "n_t_only": 2,
+            "mcnemar_exact_p": 1.0
+          },
+          "B_Med - T_Med": {
+            "point": 0.09999999999999998,
+            "ci95": [
+              -0.30000000000000004,
+              0.5
+            ],
+            "n_b_only": 3,
+            "n_t_only": 2,
+            "mcnemar_exact_p": 1.0
+          },
+          "B_High - T_High": {
+            "point": -0.1,
+            "ci95": [
+              -0.4,
+              0.2
+            ],
+            "n_b_only": 1,
+            "n_t_only": 2,
+            "mcnemar_exact_p": 1.0
+          }
+        }
+      },
+      "libero_spatial:2": {
+        "n_blocks": 10,
+        "rates": {
+          "B_High": 0.1,
+          "B_Low": 0.0,
+          "B_Med": 0.2,
+          "Baseline": 0.2,
+          "T_High": 0.2,
+          "T_Low": 0.4,
+          "T_Med": 0.2
+        },
+        "rate_ci95": {
+          "B_High": [
+            0.0,
+            0.3
+          ],
+          "B_Low": [
+            0.0,
+            0.0
+          ],
+          "B_Med": [
+            0.0,
+            0.5
+          ],
+          "Baseline": [
+            0.0,
+            0.5
+          ],
+          "T_High": [
+            0.0,
+            0.5
+          ],
+          "T_Low": [
+            0.1,
+            0.7
+          ],
+          "T_Med": [
+            0.0,
+            0.5
+          ]
+        },
+        "matched_bg_minus_target_gaps": {
+          "B_Low - T_Low": {
+            "point": -0.4,
+            "ci95": [
+              -0.7,
+              -0.1
+            ],
+            "n_b_only": 0,
+            "n_t_only": 4,
+            "mcnemar_exact_p": 0.125
+          },
+          "B_Med - T_Med": {
+            "point": 0.0,
+            "ci95": [
+              -0.3,
+              0.3
+            ],
+            "n_b_only": 1,
+            "n_t_only": 1,
+            "mcnemar_exact_p": 1.0
+          },
+          "B_High - T_High": {
+            "point": -0.1,
+            "ci95": [
+              -0.4,
+              0.2
+            ],
+            "n_b_only": 1,
+            "n_t_only": 2,
+            "mcnemar_exact_p": 1.0
+          }
+        }
+      },
+      "libero_spatial:3": {
+        "n_blocks": 10,
+        "rates": {
+          "B_High": 0.0,
+          "B_Low": 0.0,
+          "B_Med": 0.0,
+          "Baseline": 0.0,
+          "T_High": 0.1,
+          "T_Low": 0.2,
+          "T_Med": 0.9
+        },
+        "rate_ci95": {
+          "B_High": [
+            0.0,
+            0.0
+          ],
+          "B_Low": [
+            0.0,
+            0.0
+          ],
+          "B_Med": [
+            0.0,
+            0.0
+          ],
+          "Baseline": [
+            0.0,
+            0.0
+          ],
+          "T_High": [
+            0.0,
+            0.3
+          ],
+          "T_Low": [
+            0.0,
+            0.5
+          ],
+          "T_Med": [
+            0.7,
+            1.0
+          ]
+        },
+        "matched_bg_minus_target_gaps": {
+          "B_Low - T_Low": {
+            "point": -0.2,
+            "ci95": [
+              -0.5,
+              0.0
+            ],
+            "n_b_only": 0,
+            "n_t_only": 2,
+            "mcnemar_exact_p": 0.5
+          },
+          "B_Med - T_Med": {
+            "point": -0.9,
+            "ci95": [
+              -1.0,
+              -0.7
+            ],
+            "n_b_only": 0,
+            "n_t_only": 9,
+            "mcnemar_exact_p": 0.00390625
+          },
+          "B_High - T_High": {
+            "point": -0.1,
+            "ci95": [
+              -0.3,
+              0.0
+            ],
+            "n_b_only": 0,
+            "n_t_only": 1,
+            "mcnemar_exact_p": 1.0
+          }
+        }
+      }
+    },
+    "equal_task_average": {
+      "rates": {
+        "B_High": 0.07500000000000001,
+        "B_Low": 0.05,
+        "B_Med": 0.125,
+        "Baseline": 0.05,
+        "T_High": 0.15,
+        "T_Low": 0.22500000000000003,
+        "T_Med": 0.375
+      },
+      "rate_ci95": {
+        "B_High": [
+          0.0,
+          0.175
+        ],
+        "B_Low": [
+          0.0,
+          0.125
+        ],
+        "B_Med": [
+          0.05,
+          0.225
+        ],
+        "Baseline": [
+          0.0,
+          0.125
+        ],
+        "T_High": [
+          0.05,
+          0.27499999999999997
+        ],
+        "T_Low": [
+          0.1,
+          0.35000000000000003
+        ],
+        "T_Med": [
+          0.25,
+          0.5
+        ]
+      },
+      "matched_bg_minus_target_gaps": {
+        "B_Low - T_Low": {
+          "point": -0.17500000000000004,
+          "ci95": [
+            -0.325,
+            -0.02500000000000001
+          ],
+          "n_b_only": 2,
+          "n_t_only": 9,
+          "mcnemar_exact_p": 0.0654296875
+        },
+        "B_Med - T_Med": {
+          "point": -0.25,
+          "ci95": [
+            -0.4,
+            -0.1
+          ],
+          "n_b_only": 4,
+          "n_t_only": 14,
+          "mcnemar_exact_p": 0.0308837890625
+        },
+        "B_High - T_High": {
+          "point": -0.07499999999999998,
+          "ci95": [
+            -0.225,
+            0.07499999999999998
+          ],
+          "n_b_only": 3,
+          "n_t_only": 6,
+          "mcnemar_exact_p": 0.5078125
+        }
+      },
+      "baseline_minus_condition": {
+        "Baseline - B_High": {
+          "point": -0.02500000000000001,
+          "ci95": [
+            -0.12500000000000003,
+            0.07500000000000001
+          ],
+          "n_baseline_only": 2,
+          "n_cond_only": 3,
+          "mcnemar_exact_p": 1.0
+        },
+        "Baseline - B_Low": {
+          "point": 0.0,
+          "ci95": [
+            -0.07500000000000001,
+            0.09999999999999999
+          ],
+          "n_baseline_only": 2,
+          "n_cond_only": 2,
+          "mcnemar_exact_p": 1.0
+        },
+        "Baseline - B_Med": {
+          "point": -0.075,
+          "ci95": [
+            -0.2,
+            0.049999999999999996
+          ],
+          "n_baseline_only": 2,
+          "n_cond_only": 5,
+          "mcnemar_exact_p": 0.453125
+        },
+        "Baseline - T_High": {
+          "point": -0.09999999999999999,
+          "ci95": [
+            -0.22500000000000003,
+            0.024999999999999994
+          ],
+          "n_baseline_only": 2,
+          "n_cond_only": 6,
+          "mcnemar_exact_p": 0.2890625
+        },
+        "Baseline - T_Low": {
+          "point": -0.17500000000000004,
+          "ci95": [
+            -0.325,
+            -0.024999999999999994
+          ],
+          "n_baseline_only": 2,
+          "n_cond_only": 9,
+          "mcnemar_exact_p": 0.0654296875
+        },
+        "Baseline - T_Med": {
+          "point": -0.325,
+          "ci95": [
+            -0.475,
+            -0.19999999999999998
+          ],
+          "n_baseline_only": 2,
+          "n_cond_only": 15,
+          "mcnemar_exact_p": 0.002349853515625
+        }
+      },
+      "rq2_severity_interaction": {
+        "low_pair": [
+          "B_Low",
+          "T_Low"
+        ],
+        "high_pair": [
+          "B_High",
+          "T_High"
+        ],
+        "high_minus_low_interaction": {
+          "point": 0.10000000000000006,
+          "ci95": [
+            -0.04999999999999996,
+            0.25
+          ],
+          "bootstrap_two_sided_p": 0.1914,
+          "paired_sign_flip_p": 0.3379,
+          "n_permutations": 10000
+        },
+        "med_pair": [
+          "B_Med",
+          "T_Med"
+        ],
+        "linear_slope_diff": {
+          "coverages": [
+            0.5,
+            0.75,
+            1.0
+          ],
+          "bg_slope": 0.05000000000000002,
+          "target_slope": -0.15000000000000008,
+          "slope_diff_bg_minus_target": 0.2000000000000001,
+          "ci95": [
+            -0.09999999999999992,
+            0.5
+          ],
+          "bootstrap_two_sided_p": 0.1914
+        }
+      }
+    }
+  },
+  "fingerpad_grasp_success": {
+    "per_task": {
+      "libero_spatial:0": {
+        "n_blocks": 10,
+        "rates": {
+          "B_High": 0.6,
+          "B_Low": 0.7,
+          "B_Med": 0.6,
+          "Baseline": 0.6,
+          "T_High": 0.3,
+          "T_Low": 0.5,
+          "T_Med": 0.8
+        },
+        "rate_ci95": {
+          "B_High": [
+            0.3,
+            0.9
+          ],
+          "B_Low": [
+            0.4,
+            1.0
+          ],
+          "B_Med": [
+            0.3,
+            0.9
+          ],
+          "Baseline": [
+            0.3,
+            0.9
+          ],
+          "T_High": [
+            0.0,
+            0.6
+          ],
+          "T_Low": [
+            0.2,
+            0.8
+          ],
+          "T_Med": [
+            0.5,
+            1.0
+          ]
+        },
+        "matched_bg_minus_target_gaps": {
+          "B_Low - T_Low": {
+            "point": 0.19999999999999996,
+            "ci95": [
+              -0.19999999999999996,
+              0.6
+            ],
+            "n_b_only": 3,
+            "n_t_only": 1,
+            "mcnemar_exact_p": 0.625
+          },
+          "B_Med - T_Med": {
+            "point": -0.20000000000000007,
+            "ci95": [
+              -0.5,
+              0.0
+            ],
+            "n_b_only": 0,
+            "n_t_only": 2,
+            "mcnemar_exact_p": 0.5
+          },
+          "B_High - T_High": {
+            "point": 0.3,
+            "ci95": [
+              -0.2,
+              0.8
+            ],
+            "n_b_only": 5,
+            "n_t_only": 2,
+            "mcnemar_exact_p": 0.453125
+          }
+        }
+      },
+      "libero_spatial:1": {
+        "n_blocks": 10,
+        "rates": {
+          "B_High": 0.3,
+          "B_Low": 0.7,
+          "B_Med": 0.7,
+          "Baseline": 0.6,
+          "T_High": 1.0,
+          "T_Low": 1.0,
+          "T_Med": 0.5
+        },
+        "rate_ci95": {
+          "B_High": [
+            0.0,
+            0.6
+          ],
+          "B_Low": [
+            0.4,
+            1.0
+          ],
+          "B_Med": [
+            0.4,
+            1.0
+          ],
+          "Baseline": [
+            0.3,
+            0.9
+          ],
+          "T_High": [
+            1.0,
+            1.0
+          ],
+          "T_Low": [
+            1.0,
+            1.0
+          ],
+          "T_Med": [
+            0.2,
+            0.8
+          ]
+        },
+        "matched_bg_minus_target_gaps": {
+          "B_Low - T_Low": {
+            "point": -0.30000000000000004,
+            "ci95": [
+              -0.6,
+              0.0
+            ],
+            "n_b_only": 0,
+            "n_t_only": 3,
+            "mcnemar_exact_p": 0.25
+          },
+          "B_Med - T_Med": {
+            "point": 0.19999999999999996,
+            "ci95": [
+              -0.29999999999999993,
+              0.6000000000000001
+            ],
+            "n_b_only": 4,
+            "n_t_only": 2,
+            "mcnemar_exact_p": 0.6875
+          },
+          "B_High - T_High": {
+            "point": -0.7,
+            "ci95": [
+              -1.0,
+              -0.4
+            ],
+            "n_b_only": 0,
+            "n_t_only": 7,
+            "mcnemar_exact_p": 0.015625
+          }
+        }
+      },
+      "libero_spatial:2": {
+        "n_blocks": 10,
+        "rates": {
+          "B_High": 0.9,
+          "B_Low": 0.8,
+          "B_Med": 0.8,
+          "Baseline": 0.8,
+          "T_High": 0.8,
+          "T_Low": 0.4,
+          "T_Med": 0.7
+        },
+        "rate_ci95": {
+          "B_High": [
+            0.7,
+            1.0
+          ],
+          "B_Low": [
+            0.5,
+            1.0
+          ],
+          "B_Med": [
+            0.5,
+            1.0
+          ],
+          "Baseline": [
+            0.5,
+            1.0
+          ],
+          "T_High": [
+            0.5,
+            1.0
+          ],
+          "T_Low": [
+            0.1,
+            0.7
+          ],
+          "T_Med": [
+            0.4,
+            1.0
+          ]
+        },
+        "matched_bg_minus_target_gaps": {
+          "B_Low - T_Low": {
+            "point": 0.4,
+            "ci95": [
+              0.0,
+              0.8
+            ],
+            "n_b_only": 5,
+            "n_t_only": 1,
+            "mcnemar_exact_p": 0.21875
+          },
+          "B_Med - T_Med": {
+            "point": 0.10000000000000009,
+            "ci95": [
+              -0.30000000000000004,
+              0.5
+            ],
+            "n_b_only": 3,
+            "n_t_only": 2,
+            "mcnemar_exact_p": 1.0
+          },
+          "B_High - T_High": {
+            "point": 0.09999999999999998,
+            "ci95": [
+              -0.20000000000000007,
+              0.4
+            ],
+            "n_b_only": 2,
+            "n_t_only": 1,
+            "mcnemar_exact_p": 1.0
+          }
+        }
+      },
+      "libero_spatial:3": {
+        "n_blocks": 10,
+        "rates": {
+          "B_High": 1.0,
+          "B_Low": 1.0,
+          "B_Med": 1.0,
+          "Baseline": 1.0,
+          "T_High": 0.1,
+          "T_Low": 0.7,
+          "T_Med": 0.9
+        },
+        "rate_ci95": {
+          "B_High": [
+            1.0,
+            1.0
+          ],
+          "B_Low": [
+            1.0,
+            1.0
+          ],
+          "B_Med": [
+            1.0,
+            1.0
+          ],
+          "Baseline": [
+            1.0,
+            1.0
+          ],
+          "T_High": [
+            0.0,
+            0.3
+          ],
+          "T_Low": [
+            0.4,
+            1.0
+          ],
+          "T_Med": [
+            0.7,
+            1.0
+          ]
+        },
+        "matched_bg_minus_target_gaps": {
+          "B_Low - T_Low": {
+            "point": 0.30000000000000004,
+            "ci95": [
+              0.0,
+              0.6
+            ],
+            "n_b_only": 3,
+            "n_t_only": 0,
+            "mcnemar_exact_p": 0.25
+          },
+          "B_Med - T_Med": {
+            "point": 0.09999999999999998,
+            "ci95": [
+              0.0,
+              0.30000000000000004
+            ],
+            "n_b_only": 1,
+            "n_t_only": 0,
+            "mcnemar_exact_p": 1.0
+          },
+          "B_High - T_High": {
+            "point": 0.9,
+            "ci95": [
+              0.7,
+              1.0
+            ],
+            "n_b_only": 9,
+            "n_t_only": 0,
+            "mcnemar_exact_p": 0.00390625
+          }
+        }
+      }
+    },
+    "equal_task_average": {
+      "rates": {
+        "B_High": 0.7,
+        "B_Low": 0.8,
+        "B_Med": 0.7749999999999999,
+        "Baseline": 0.75,
+        "T_High": 0.55,
+        "T_Low": 0.6499999999999999,
+        "T_Med": 0.725
+      },
+      "rate_ci95": {
+        "B_High": [
+          0.575,
+          0.825
+        ],
+        "B_Low": [
+          0.675,
+          0.9
+        ],
+        "B_Med": [
+          0.65,
+          0.9
+        ],
+        "Baseline": [
+          0.625,
+          0.875
+        ],
+        "T_High": [
+          0.45,
+          0.65
+        ],
+        "T_Low": [
+          0.5249999999999999,
+          0.775
+        ],
+        "T_Med": [
+          0.6,
+          0.85
+        ]
+      },
+      "matched_bg_minus_target_gaps": {
+        "B_Low - T_Low": {
+          "point": 0.15000000000000013,
+          "ci95": [
+            -0.025000000000000022,
+            0.32499999999999996
+          ],
+          "n_b_only": 11,
+          "n_t_only": 5,
+          "mcnemar_exact_p": 0.210113525390625
+        },
+        "B_Med - T_Med": {
+          "point": 0.04999999999999993,
+          "ci95": [
+            -0.125,
+            0.22499999999999998
+          ],
+          "n_b_only": 8,
+          "n_t_only": 6,
+          "mcnemar_exact_p": 0.79052734375
+        },
+        "B_High - T_High": {
+          "point": 0.1499999999999999,
+          "ci95": [
+            -0.025000000000000022,
+            0.32499999999999996
+          ],
+          "n_b_only": 16,
+          "n_t_only": 10,
+          "mcnemar_exact_p": 0.32693958282470703
+        }
+      },
+      "baseline_minus_condition": {
+        "Baseline - B_High": {
+          "point": 0.050000000000000044,
+          "ci95": [
+            -0.09999999999999998,
+            0.19999999999999996
+          ],
+          "n_baseline_only": 6,
+          "n_cond_only": 4,
+          "mcnemar_exact_p": 0.75390625
+        },
+        "Baseline - B_Low": {
+          "point": -0.050000000000000044,
+          "ci95": [
+            -0.17499999999999993,
+            0.07499999999999996
+          ],
+          "n_baseline_only": 2,
+          "n_cond_only": 4,
+          "mcnemar_exact_p": 0.6875
+        },
+        "Baseline - B_Med": {
+          "point": -0.02499999999999991,
+          "ci95": [
+            -0.125,
+            0.07500000000000007
+          ],
+          "n_baseline_only": 2,
+          "n_cond_only": 3,
+          "mcnemar_exact_p": 1.0
+        },
+        "Baseline - T_High": {
+          "point": 0.19999999999999996,
+          "ci95": [
+            0.025000000000000022,
+            0.35000000000000003
+          ],
+          "n_baseline_only": 15,
+          "n_cond_only": 7,
+          "mcnemar_exact_p": 0.13380050659179688
+        },
+        "Baseline - T_Low": {
+          "point": 0.10000000000000009,
+          "ci95": [
+            -0.07500000000000007,
+            0.275
+          ],
+          "n_baseline_only": 11,
+          "n_cond_only": 7,
+          "mcnemar_exact_p": 0.480682373046875
+        },
+        "Baseline - T_Med": {
+          "point": 0.025000000000000022,
+          "ci95": [
+            -0.15000000000000013,
+            0.20000000000000007
+          ],
+          "n_baseline_only": 8,
+          "n_cond_only": 7,
+          "mcnemar_exact_p": 1.0
+        }
+      },
+      "rq2_severity_interaction": {
+        "low_pair": [
+          "B_Low",
+          "T_Low"
+        ],
+        "high_pair": [
+          "B_High",
+          "T_High"
+        ],
+        "high_minus_low_interaction": {
+          "point": -2.220446049250313e-16,
+          "ci95": [
+            -0.17500000000000004,
+            0.17500000000000004
+          ],
+          "bootstrap_two_sided_p": 1.0,
+          "paired_sign_flip_p": 1.0,
+          "n_permutations": 10000
+        },
+        "med_pair": [
+          "B_Med",
+          "T_Med"
+        ],
+        "linear_slope_diff": {
+          "coverages": [
+            0.5,
+            0.75,
+            1.0
+          ],
+          "bg_slope": -0.20000000000000018,
+          "target_slope": -0.19999999999999973,
+          "slope_diff_bg_minus_target": -4.440892098500626e-16,
+          "ci95": [
+            -0.3500000000000001,
+            0.3500000000000001
+          ],
+          "bootstrap_two_sided_p": 1.0
+        }
+      }
+    }
+  },
+  "study_phase": "formal",
+  "data_origin": "real_rollout",
+  "input_files": [
+    "artifacts/formal_v2/libero_spatial_0/results.jsonl",
+    "artifacts/formal_v2/libero_spatial_1/results.jsonl",
+    "artifacts/formal_v2/libero_spatial_2/results.jsonl",
+    "artifacts/formal_v2/libero_spatial_3/results.jsonl"
+  ],
+  "infrastructure_attempts": 0
+}

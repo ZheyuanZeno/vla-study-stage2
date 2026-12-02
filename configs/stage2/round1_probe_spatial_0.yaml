@@ -1,0 +1,112 @@
+study_phase: pilot
+checkpoint: HuggingFaceVLA/smolvla_libero
+suite: libero_spatial
+task_id: 0
+state_ids: [0, 1]
+seed: 42
+order_seed: 20261202
+randomization_scope: within_layout
+horizon: 280
+max_rollouts: 18
+record_video: true
+record_wrist_video: true
+save_every_n_steps: 0
+anchors_file: configs/stage2/anchors_spatial_0_3.json
+initial_state_pool: null
+output_dir: artifacts/round1_probe/libero_spatial_0
+config_version: stage2-round1-probe-v1
+
+mask_placement: min_overlap_square
+background_policy: non_task_objects
+allow_bg_shift_if_needed: true
+wrist_bg_mode: matched_non_task
+
+conditions:
+  - name: Baseline
+    kind: baseline
+    camera_mode: external_only
+    temporal_mode: static_initial
+
+  - name: O50_dual_gray
+    kind: target
+    target_role: manipulated_object
+    coverage: 0.50
+    camera_mode: dual_camera_mask
+    temporal_mode: static_initial
+    wrist_tracking: true
+    mask_appearance: gray
+
+  - name: O100_dual_gray
+    kind: target
+    target_role: manipulated_object
+    coverage: 1.00
+    camera_mode: dual_camera_mask
+    temporal_mode: static_initial
+    wrist_tracking: true
+    mask_appearance: gray
+
+  - name: O150_dual_gray
+    kind: target
+    target_role: manipulated_object
+    coverage: 1.00
+    side_scale: 1.5
+    offcenter_frac: [0.18, -0.15]
+    camera_mode: dual_camera_mask
+    temporal_mode: static_initial
+    wrist_tracking: true
+    mask_appearance: gray
+
+  - name: OB150_dual_gray
+    kind: background
+    target_role: manipulated_object
+    coverage: 1.00
+    side_scale: 1.5
+    background_anchor_id: bg_0
+    camera_mode: dual_camera_mask
+    temporal_mode: static_initial
+    wrist_tracking: true
+    mask_appearance: gray
+
+  - name: O150_dual_blur
+    kind: target
+    target_role: manipulated_object
+    coverage: 1.00
+    side_scale: 1.5
+    offcenter_frac: [0.18, -0.15]
+    camera_mode: dual_camera_mask
+    temporal_mode: static_initial
+    wrist_tracking: true
+    mask_appearance: blur
+
+  - name: OB150_dual_blur
+    kind: background
+    target_role: manipulated_object
+    coverage: 1.00
+    side_scale: 1.5
+    background_anchor_id: bg_0
+    camera_mode: dual_camera_mask
+    temporal_mode: static_initial
+    wrist_tracking: true
+    mask_appearance: blur
+
+  - name: O150_dual_table
+    kind: target
+    target_role: manipulated_object
+    coverage: 1.00
+    side_scale: 1.5
+    offcenter_frac: [0.18, -0.15]
+    camera_mode: dual_camera_mask
+    temporal_mode: static_initial
+    wrist_tracking: true
+    mask_appearance: table_fill
+
+  - name: OB150_dual_table
+    kind: background
+    target_role: manipulated_object
+    coverage: 1.00
+    side_scale: 1.5
+    background_anchor_id: bg_0
+    camera_mode: dual_camera_mask
+    temporal_mode: static_initial
+    wrist_tracking: true
+    mask_appearance: table_fill

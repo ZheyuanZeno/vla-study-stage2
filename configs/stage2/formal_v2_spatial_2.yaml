@@ -1,0 +1,88 @@
+study_phase: formal
+approval_file: configs/stage2/round3_formal_approval.json
+checkpoint: HuggingFaceVLA/smolvla_libero
+suite: libero_spatial
+task_id: 2
+initial_state_pool: artifacts/generated_states_v1/libero_spatial_2/states.npz
+initial_state_pool_manifest: artifacts/generated_states_v1/libero_spatial_2/pool.json
+state_ids: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+seed: 42
+order_seed: 20261203
+randomization_scope: within_layout
+horizon: 280
+max_rollouts: 70
+record_video: true
+record_wrist_video: true
+save_every_n_steps: 0
+anchors_file: configs/stage2/anchors_spatial_0_3.json
+output_dir: artifacts/formal_v2/libero_spatial_2
+config_version: stage2-formal-v2
+
+mask_placement: min_overlap_square
+mask_appearance: table_fill
+background_policy: strict_tabletop_preferred
+allow_bg_shift_if_needed: true
+wrist_bg_mode: matched_non_task
+wrist_bg_prefer: periphery
+wrist_side_scale: 1.0
+max_wrist_side: 180
+
+conditions:
+  - name: Baseline
+    kind: baseline
+    camera_mode: external_only
+    temporal_mode: static_initial
+
+  - name: T_Low
+    kind: target
+    target_role: both_separate
+    coverage: 0.50
+    camera_mode: dual_camera_mask
+    temporal_mode: static_initial
+    wrist_tracking: true
+
+  - name: T_Med
+    kind: target
+    target_role: both_separate
+    coverage: 0.75
+    camera_mode: dual_camera_mask
+    temporal_mode: static_initial
+    wrist_tracking: true
+
+  - name: T_High
+    kind: target
+    target_role: both_separate
+    coverage: 1.00
+    side_scale: 1.15
+    offcenter_frac: [0.10, -0.10]
+    camera_mode: dual_camera_mask
+    temporal_mode: static_initial
+    wrist_tracking: true
+
+  - name: B_Low
+    kind: background
+    target_role: both_separate
+    coverage: 0.50
+    background_anchor_ids: [bg_0, bg_1]
+    camera_mode: dual_camera_mask
+    temporal_mode: static_initial
+    wrist_tracking: true
+
+  - name: B_Med
+    kind: background
+    target_role: both_separate
+    coverage: 0.75
+    background_anchor_ids: [bg_0, bg_1]
+    camera_mode: dual_camera_mask
+    temporal_mode: static_initial
+    wrist_tracking: true
+
+  - name: B_High
+    kind: background
+    target_role: both_separate
+    coverage: 1.00
+    side_scale: 1.15
+    background_anchor_ids: [bg_0, bg_1]
+    camera_mode: dual_camera_mask
+    temporal_mode: static_initial
+    wrist_tracking: true

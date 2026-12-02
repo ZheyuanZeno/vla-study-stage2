@@ -212,9 +212,149 @@ def matched_background_square(side, anchor, forbidden_mask, allowed_mask=None, w
     return square
 
 
-def best_wrist_background_square(side, forbidden_mask, preferred_mask=None, width=512, height=512):
+def expand_and_shift_square(
+    base_square,
+    side_scale=1.0,
+    offcenter_frac=(0.0, 0.0),
+    must_cover_mask=None,
+    width=512,
+    height=512,
+):
+    """Scale and shift a square off-center while guaranteeing 100% coverage of must_cover_mask if given."""
+    new_side = min(min(width, height), max(1, int(round(base_square.side * float(side_scale)))))
+    cx = base_square.x0 + base_square.side / 2.0
+    cy = base_square.y0 + base_square.side / 2.0
+    scx = cx + float(offcenter_frac[0]) * new_side
+    scy = cy + float(offcenter_frac[1]) * new_side
+    x0 = math.floor(scx - new_side / 2.0 + 0.5)
+    y0 = math.floor(scy - new_side / 2.0 + 0.5)
+    x0 = max(0, min(width - new_side, x0))
+    y0 = max(0, min(height - new_side, y0))
+
+    if must_cover_mask is not None:
+        m = np.asarray(must_cover_mask, dtype=bool)
+        if m.any():
+            ys, xs = np.nonzero(m)
+            ty0, ty1 = int(ys.min()), int(ys.max()) + 1
+            tx0, tx1 = int(xs.min()), int(xs.max()) + 1
+            if new_side >= (tx1 - tx0) and new_side >= (ty1 - ty0):
+                lo_x = max(0, tx1 - new_side)
+                hi_x = min(width - new_side, tx0)
+                lo_y = max(0, ty1 - new_side)
+                hi_y = min(height - new_side, ty0)
+                x0 = max(lo_x, min(hi_x, x0))
+                y0 = max(lo_y, min(hi_y, y0))
+
+    sq = Square(int(x0), int(y0), int(new_side))
+    sq.validate(width, height)
+    return sq
+
+
+def matched_background_square_flexible(
+    side,
+    anchor,
+    forbidden_mask,
+    allowed_mask=None,
+    allow_shift=False,
+    width=512,
+    height=512,
+):
+    """Place an area-matched background square at anchor, shifting cleanly if allow_shift=True."""
+    try:
+        return matched_background_square(
+            side, anchor, forbidden_mask, allowed_mask=allowed_mask, width=width, height=height
+        ), False
+    except ValueError:
+        if not allow_shift:
+            raise
+
+    side = int(side)
+    if side <= 0:
+        return Square(0, 0, 0), False
+    if side > min(width, height):
+        raise ValueError(f'Square side {side} exceeds image dimensions {(width, height)}')
+
+    forb_ii = _integral_image(np.asarray(forbidden_mask, dtype=bool))
+    forb_counts = _window_sums(forb_ii, side, 0, height - side, 0, width - side)
+    clean = forb_counts == 0
+    if not np.any(clean):
+        raise ValueError(f'No in-bounds {side}x{side} window avoids forbidden_mask')
+
+    if allowed_mask is not None:
+        outside_ii = _integral_image(~np.asarray(allowed_mask, dtype=bool))
+        outside_counts = _window_sums(outside_ii, side, 0, height - side, 0, width - side)
+        min_out = int(outside_counts[clean].min())
+        cand_mask = clean & (outside_counts == min_out)
+    else:
+        cand_mask = clean
+
+    rel_ys, rel_xs = np.nonzero(cand_mask)
+    ax, ay = float(anchor[0]), float(anchor[1])
+    dist2 = (rel_xs + side / 2.0 - ax) ** 2 + (rel_ys + side / 2.0 - ay) ** 2
+    idx = int(np.lexsort((rel_xs, rel_ys, dist2))[0])
+    return Square(int(rel_xs[idx]), int(rel_ys[idx]), side), True
+
+
+def matched_background_square_min_leakage(
+    side,
+    anchor,
+    hard_forbidden,
+    soft_forbidden,
+    width=512,
+    height=512,
+):
+    """Place a background square near anchor, avoiding hard_forbidden and minimizing soft_forbidden leakage."""
+    side = int(side)
+    if side <= 0:
+        return Square(0, 0, 0), False, 0
+    if side > min(width, height):
+        raise ValueError(f'Square side {side} exceeds image dimensions {(width, height)}')
+
+    hard_mask = np.asarray(hard_forbidden, dtype=bool)
+    soft_mask = np.asarray(soft_forbidden, dtype=bool)
+    try:
+        sq, shifted = matched_background_square_flexible(
+            side,
+            anchor,
+            forbidden_mask=(hard_mask | soft_mask),
+            allowed_mask=None,
+            allow_shift=True,
+            width=width,
+            height=height,
+        )
+        return sq, shifted, 0
+    except ValueError:
+        pass
+
+    hard_ii = _integral_image(hard_mask)
+    hard_counts = _window_sums(hard_ii, side, 0, height - side, 0, width - side)
+    clean_hard = hard_counts == 0
+    if not np.any(clean_hard):
+        raise ValueError(f'No in-bounds {side}x{side} window avoids hard_forbidden')
+
+    soft_ii = _integral_image(soft_mask)
+    soft_counts = _window_sums(soft_ii, side, 0, height - side, 0, width - side)
+    min_soft = int(soft_counts[clean_hard].min())
+    cand_mask = clean_hard & (soft_counts == min_soft)
+    rel_ys, rel_xs = np.nonzero(cand_mask)
+    ax, ay = float(anchor[0]), float(anchor[1])
+    dist2 = (rel_xs + side / 2.0 - ax) ** 2 + (rel_ys + side / 2.0 - ay) ** 2
+    idx = int(np.lexsort((rel_xs, rel_ys, dist2))[0])
+    return Square(int(rel_xs[idx]), int(rel_ys[idx]), side), True, min_soft
+
+
+def best_wrist_background_square(
+    side,
+    forbidden_mask,
+    preferred_mask=None,
+    width=512,
+    height=512,
+    prefer_position='periphery',
+):
     """Find the cleanest in-bounds square of given side for dynamic wrist background controls."""
     side = int(side)
+    if prefer_position not in ('periphery', 'center'):
+        raise ValueError(f'Unknown prefer_position: {prefer_position}')
     if side <= 0:
         return Square(0, 0, 0), True
     if side > min(width, height):
@@ -233,8 +373,33 @@ def best_wrist_background_square(side, forbidden_mask, preferred_mask=None, widt
         pref_counts = np.zeros(len(rel_ys), dtype=np.int64)
 
     dist2 = (rel_xs + side / 2.0 - width / 2.0) ** 2 + (rel_ys + side / 2.0 - height / 2.0) ** 2
-    idx = int(np.lexsort((rel_xs, rel_ys, dist2, -pref_counts))[0])
+    dist_key = -dist2 if prefer_position == 'periphery' else dist2
+    idx = int(np.lexsort((rel_xs, rel_ys, dist_key, -pref_counts))[0])
     return Square(int(rel_xs[idx]), int(rel_ys[idx]), side), (min_forb == 0)
+
+
+def cap_square_side(square: Square, max_side: int, target_mask=None, width=512, height=512) -> Square:
+    """Cap a square's side to max_side, centering on target_mask pixels inside the square if available."""
+    max_side = int(max_side)
+    if max_side <= 0:
+        return Square(0, 0, 0)
+    if square.side <= max_side:
+        return square
+    new_side = min(max_side, width, height)
+    cx = square.x0 + square.side / 2.0
+    cy = square.y0 + square.side / 2.0
+    if target_mask is not None:
+        ys, xs = np.nonzero(
+            target_mask[square.y0 : square.y0 + square.side, square.x0 : square.x0 + square.side]
+        )
+        if len(xs) > 0:
+            cx = square.x0 + float(xs.mean()) + 0.5
+            cy = square.y0 + float(ys.mean()) + 0.5
+    x0 = int(round(cx - new_side / 2.0))
+    y0 = int(round(cy - new_side / 2.0))
+    x0 = max(0, min(width - new_side, x0))
+    y0 = max(0, min(height - new_side, y0))
+    return Square(x0, y0, new_side)
 
 
 def mask_diagnostics(square, semantic_masks, target_role):

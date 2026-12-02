@@ -38,12 +38,15 @@ from stage2.io.storage import atomic_json, rebuild_index, recover_interrupted
 from stage2.config import build_execution_order, load_and_validate_config, stage2_code_hash
 from stage2.masking.geometry import (
     best_wrist_background_square,
+    cap_square_side,
     compute_target_square,
     coverage,
+    expand_and_shift_square,
     mask_diagnostics,
-    matched_background_square,
+    matched_background_square_flexible,
+    matched_background_square_min_leakage,
 )
-from stage2.masking.policy_hook import StepIntervention, stage2_image_intervention
+from stage2.masking.policy_hook import GRAY_FLOAT, StepIntervention, stage2_image_intervention
 from stage2.masking.segmentation import (
     extract_semantic_masks,
     policy_segmentation,
@@ -131,6 +134,10 @@ def _camera_to_wrist_mode(camera_mode):
     }[camera_mode]
 
 
+def _role_union_key(role):
+    return 'both' if role == 'both_separate' else role
+
+
 def _other_masks_for_role(masks, semantics, role):
     if role == 'manipulated_object':
         other_task = masks['placement_destination']
@@ -138,7 +145,7 @@ def _other_masks_for_role(masks, semantics, role):
     elif role == 'placement_destination':
         other_task = masks['manipulated_object']
         self_names = {semantics.placement_destination}
-    elif role == 'both':
+    elif role in ('both', 'both_separate'):
         other_task = np.zeros_like(masks['manipulated_object'])
         self_names = {semantics.manipulated_object, semantics.placement_destination}
     else:
@@ -153,91 +160,222 @@ def _other_masks_for_role(masks, semantics, role):
     return other_task, other_named, all_named
 
 
-def _compute_view_squares(masks, semantics, cond):
-    kind = cond['kind']
-    if kind == 'baseline':
-        return None, None, None
+def _union_box_mask(squares, shape):
+    mask = np.zeros(shape, dtype=bool)
+    for sq in squares:
+        x0, y0, x1, y1 = sq.bbox
+        mask[y0:y1, x0:x1] = True
+    return mask
 
-    role = cond['target_role']
+
+def _compute_single_square(masks, semantics, cond, role, *, is_wrist=False):
     target = masks[role]
     if not target.any():
-        return None, None, {'target_visible': False}
-
-    other_task, other_named, all_named = _other_masks_for_role(masks, semantics, role)
-    target_sq = compute_target_square(
+        return None
+    other_task, other_named, _ = _other_masks_for_role(masks, semantics, role)
+    sq = compute_target_square(
         target,
         cond['coverage'],
         placement=cond['mask_placement'],
         priority_penalties=(other_task, other_named, masks['robot']),
         side_slack=cond['side_slack'],
     )
-    target_diag = mask_diagnostics(target_sq, masks, role)
+    scale = cond['wrist_side_scale'] if is_wrist else cond['side_scale']
+    off = cond['offcenter_frac'] if cond['kind'] == 'target' else [0.0, 0.0]
+    if scale != 1.0 or off != [0.0, 0.0]:
+        sq = expand_and_shift_square(
+            sq,
+            side_scale=scale,
+            offcenter_frac=off,
+            must_cover_mask=(target if cond['coverage'] >= 1.0 - 1e-9 else None),
+        )
+    if is_wrist:
+        sq = cap_square_side(sq, cond['max_wrist_side'], target_mask=target)
+    return sq
+
+
+def _compute_view_squares_list(masks, semantics, cond):
+    kind = cond['kind']
+    if kind == 'baseline':
+        return [], [], None
+
+    role = cond['target_role']
+    subroles = ['manipulated_object', 'placement_destination'] if role == 'both_separate' else [role]
+    target_sqs = []
+    target_diags = []
+    for sr in subroles:
+        tsq = _compute_single_square(masks, semantics, cond, sr, is_wrist=False)
+        if tsq is None:
+            return [], [], {'target_visible': False, 'missing_role': sr}
+        target_sqs.append(tsq)
+        target_diags.append(mask_diagnostics(tsq, masks, sr))
+
+    union_role = _role_union_key(role)
+    if len(target_sqs) == 1:
+        summary_target_diag = target_diags[0]
+    else:
+        union_target_mask = masks[union_role]
+        union_box = _union_box_mask(target_sqs, union_target_mask.shape)
+        union_cov = float((union_box & union_target_mask).sum() / max(1, int(union_target_mask.sum())))
+        summary_target_diag = {
+            **target_diags[0],
+            'target_coverage': union_cov,
+            'pixel_area': int(sum(sq.area for sq in target_sqs)),
+            'squares': [sq.to_dict() for sq in target_sqs],
+            'per_role': {sr: d for sr, d in zip(subroles, target_diags)},
+        }
 
     if kind == 'target':
-        return target_sq, None, {'target_visible': True, 'target': target_diag}
+        return target_sqs, [], {'target_visible': True, 'target': summary_target_diag}
 
     # kind == 'background'
-    if cond['background_policy'] == 'strict_tabletop':
-        forbidden = (~masks['tabletop']) | masks['task_involved'] | masks['robot'] | all_named
-        allowed = masks['tabletop']
+    _, _, all_named = _other_masks_for_role(masks, semantics, union_role)
+    policy = cond['background_policy']
+    anchors = cond.get('background_anchors') or [cond['background_anchor']]
+    bg_sqs = []
+    bg_diags = []
+
+    if policy == 'strict_tabletop_preferred':
+        hard_forb = (masks['task_involved'] | masks['robot']).copy()
+        soft_forb = (~masks['tabletop']) | all_named
+        for tsq, anchor, sr in zip(target_sqs, anchors, subroles):
+            bg_sq, shifted, soft_leak = matched_background_square_min_leakage(
+                tsq.side,
+                anchor,
+                hard_forbidden=hard_forb,
+                soft_forbidden=soft_forb,
+            )
+            x0, y0, x1, y1 = bg_sq.bbox
+            hard_forb[y0:y1, x0:x1] = True
+            bdiag = mask_diagnostics(bg_sq, masks, sr)
+            bdiag['anchor_shifted'] = shifted
+            bdiag['soft_leakage_pixels'] = int(soft_leak)
+            bg_sqs.append(bg_sq)
+            bg_diags.append(bdiag)
     else:
-        forbidden = masks['task_involved'] | masks['robot']
-        allowed = None
-    bg_sq = matched_background_square(
-        target_sq.side,
-        cond['background_anchor'],
-        forbidden_mask=forbidden,
-        allowed_mask=allowed,
-    )
-    bg_diag = mask_diagnostics(bg_sq, masks, role)
-    return bg_sq, target_sq, {'target_visible': True, 'target_reference': target_diag, 'background': bg_diag}
+        if policy == 'strict_tabletop':
+            forbidden = ((~masks['tabletop']) | masks['task_involved'] | masks['robot'] | all_named).copy()
+            allowed = masks['tabletop']
+        else:
+            forbidden = (masks['task_involved'] | masks['robot']).copy()
+            allowed = None
+
+        for tsq, anchor, sr in zip(target_sqs, anchors, subroles):
+            bg_sq, shifted = matched_background_square_flexible(
+                tsq.side,
+                anchor,
+                forbidden_mask=forbidden,
+                allowed_mask=allowed,
+                allow_shift=cond['allow_bg_shift_if_needed'],
+            )
+            x0, y0, x1, y1 = bg_sq.bbox
+            forbidden[y0:y1, x0:x1] = True
+            bdiag = mask_diagnostics(bg_sq, masks, sr)
+            bdiag['anchor_shifted'] = shifted
+            bg_sqs.append(bg_sq)
+            bg_diags.append(bdiag)
+
+    if len(bg_sqs) == 1:
+        summary_bg_diag = bg_diags[0]
+    else:
+        summary_bg_diag = {
+            **bg_diags[0],
+            'pixel_area': int(sum(sq.area for sq in bg_sqs)),
+            'squares': [sq.to_dict() for sq in bg_sqs],
+            'per_role': {sr: d for sr, d in zip(subroles, bg_diags)},
+            'anchor_shifted': any(d['anchor_shifted'] for d in bg_diags),
+            'soft_leakage_pixels': int(sum(d.get('soft_leakage_pixels', 0) for d in bg_diags)),
+        }
+    return bg_sqs, target_sqs, {
+        'target_visible': True,
+        'target_reference': summary_target_diag,
+        'background': summary_bg_diag,
+    }
 
 
-def _compute_wrist_square(wmasks, semantics, cond):
+def _compute_wrist_squares_list(wmasks, semantics, cond):
     if cond['camera_mode'] != 'dual_camera_mask' or cond['kind'] == 'baseline':
-        return None, None
+        return [], None
     role = cond['target_role']
-    wtarget = wmasks[role]
-    if not wtarget.any():
-        return None, {'wrist_target_visible': False}
+    subroles = ['manipulated_object', 'placement_destination'] if role == 'both_separate' else [role]
+    wtarget_sqs = []
+    wtarget_roles = []
+    for sr in subroles:
+        if not wmasks[sr].any():
+            continue
+        try:
+            wsq = _compute_single_square(wmasks, semantics, cond, sr, is_wrist=True)
+        except ValueError:
+            return [], {'wrist_target_visible': True, 'wrist_square_unavailable': True, 'role': sr}
+        if wsq is not None and wsq.area > 0:
+            wtarget_sqs.append(wsq)
+            wtarget_roles.append(sr)
 
-    other_task, other_named, all_named = _other_masks_for_role(wmasks, semantics, role)
-    try:
-        wtarget_sq = compute_target_square(
-            wtarget,
-            cond['coverage'],
-            placement=cond['mask_placement'],
-            priority_penalties=(other_task, other_named, wmasks['robot']),
-            side_slack=cond['side_slack'],
-        )
-    except ValueError:
-        return None, {'wrist_target_visible': True, 'wrist_square_unavailable': True}
+    if not wtarget_sqs:
+        return [], {'wrist_target_visible': False}
 
     if cond['kind'] == 'target':
-        return wtarget_sq, {'wrist_target_visible': True, 'wrist_target': mask_diagnostics(wtarget_sq, wmasks, role)}
+        diags = [mask_diagnostics(sq, wmasks, sr) for sq, sr in zip(wtarget_sqs, wtarget_roles)]
+        diag = diags[0] if len(diags) == 1 else {
+            **diags[0],
+            'squares': [sq.to_dict() for sq in wtarget_sqs],
+            'per_role': {sr: d for sr, d in zip(wtarget_roles, diags)},
+        }
+        return wtarget_sqs, {'wrist_target_visible': True, 'wrist_target': diag}
 
     # Background in wrist view
     wmode = cond['wrist_bg_mode']
     if wmode == 'none':
-        return None, {'wrist_target_visible': True, 'wrist_bg_mode': 'none'}
+        return [], {'wrist_target_visible': True, 'wrist_bg_mode': 'none'}
+    _, _, all_named = _other_masks_for_role(wmasks, semantics, _role_union_key(role))
     if wmode == 'matched_tabletop':
-        forbidden = (~wmasks['tabletop']) | wmasks['task_involved'] | wmasks['robot'] | all_named
+        forbidden = ((~wmasks['tabletop']) | wmasks['task_involved'] | wmasks['robot'] | all_named).copy()
         preferred = wmasks['tabletop']
     else:
-        forbidden = wmasks['task_involved'] | wmasks['robot']
+        forbidden = (wmasks['task_involved'] | wmasks['robot']).copy()
         preferred = wmasks['tabletop']
-    wbg_sq, strict_clean = best_wrist_background_square(
-        wtarget_sq.side, forbidden_mask=forbidden, preferred_mask=preferred
-    )
-    diag = mask_diagnostics(wbg_sq, wmasks, role)
-    diag['wrist_strict_clean'] = strict_clean
-    return wbg_sq, {'wrist_target_visible': True, 'wrist_background': diag}
+
+    wbg_sqs = []
+    wbg_diags = []
+    for wtsq, sr in zip(wtarget_sqs, wtarget_roles):
+        wbg_sq, strict_clean = best_wrist_background_square(
+            wtsq.side,
+            forbidden_mask=forbidden,
+            preferred_mask=preferred,
+            prefer_position=cond['wrist_bg_prefer'],
+        )
+        x0, y0, x1, y1 = wbg_sq.bbox
+        forbidden[y0:y1, x0:x1] = True
+        d = mask_diagnostics(wbg_sq, wmasks, sr)
+        d['wrist_strict_clean'] = strict_clean
+        wbg_sqs.append(wbg_sq)
+        wbg_diags.append(d)
+
+    diag = wbg_diags[0] if len(wbg_diags) == 1 else {
+        **wbg_diags[0],
+        'squares': [sq.to_dict() for sq in wbg_sqs],
+        'per_role': {sr: d for sr, d in zip(wtarget_roles, wbg_diags)},
+        'wrist_strict_clean': all(d['wrist_strict_clean'] for d in wbg_diags),
+    }
+    return wbg_sqs, {'wrist_target_visible': True, 'wrist_background': diag}
+
+
+def _policy_rgb_float(rgb_raw):
+    flipped = np.flip(rgb_raw, axis=(0, 1)).copy()
+    tensor = torch.from_numpy(flipped).permute(2, 0, 1)[None].float() / 255.0
+    return resize_with_pad(tensor, 512, 512, pad_value=0)[0].permute(1, 2, 0).numpy()
+
+
+def _median_table_rgb(rgb_raw, tabletop_mask, fallback=(GRAY_FLOAT, GRAY_FLOAT, GRAY_FLOAT)):
+    if tabletop_mask is None or int(tabletop_mask.sum()) < 20:
+        return tuple(float(v) for v in fallback)
+    resized = _policy_rgb_float(rgb_raw)
+    med = np.median(resized[tabletop_mask], axis=0)
+    return tuple(float(v) for v in med)
 
 
 def _save_overlay(rgb_raw, target_mask, path):
-    flipped = np.flip(rgb_raw, axis=(0, 1)).copy()
-    tensor = torch.from_numpy(flipped).permute(2, 0, 1)[None].float() / 255.0
-    resized = resize_with_pad(tensor, 512, 512, pad_value=0)[0].permute(1, 2, 0).numpy()
+    resized = _policy_rgb_float(rgb_raw)
     overlay = np.rint(resized * 255.0).astype(np.uint8)
     overlay[target_mask] = [255, 0, 0]
     Image.fromarray(overlay).save(path)
@@ -253,69 +391,111 @@ class EpisodeMaskController:
         self.output_dir = Path(output_dir)
         self.wrist_mode = _camera_to_wrist_mode(cond['camera_mode'])
 
-        self.init_ext_sq = None
-        self.init_ext_target_sq = None
-        self.init_wrist_sq = None
+        self.init_ext_sqs = []
+        self.init_ext_target_sqs = []
+        self.init_wrist_sqs = []
         self.init_geom = None
-        self.last_ext_sq = None
-        self.last_wrist_sq = None
+        self.last_ext_sqs = []
+        self.last_wrist_sqs = []
+        self.ext_fill_rgb = (GRAY_FLOAT, GRAY_FLOAT, GRAY_FLOAT)
+        self.wrist_fill_rgb = (GRAY_FLOAT, GRAY_FLOAT, GRAY_FLOAT)
+
+    def _make_intervention(self, step_idx, ext_sqs, wr_sqs, ext_diag, wr_diag):
+        telem = self._step_telemetry(step_idx, ext_sqs, wr_sqs, ext_diag, wr_diag)
+        return StepIntervention(
+            external_square=(ext_sqs[0] if ext_sqs else None),
+            external_squares=tuple(ext_sqs),
+            wrist_mode=self.wrist_mode,
+            wrist_square=(wr_sqs[0] if wr_sqs else None),
+            wrist_squares=tuple(wr_sqs),
+            appearance=self.cond['mask_appearance'],
+            ext_fill_rgb=self.ext_fill_rgb,
+            wrist_fill_rgb=self.wrist_fill_rgb,
+            telemetry=telem,
+        )
+
+    def _union_coverage(self, sqs, masks, role):
+        if not sqs:
+            return {'target_coverage': 0.0, 'other_named_object_pixels': 0}
+        union_role = _role_union_key(role)
+        target_mask = masks[union_role]
+        union_box = _union_box_mask(sqs, target_mask.shape)
+        cov = float((union_box & target_mask).sum() / max(1, int(target_mask.sum())))
+        _, other_named, _ = _other_masks_for_role(masks, self.semantics, union_role)
+        return {
+            'target_coverage': cov,
+            'other_named_object_pixels': int((union_box & other_named).sum()),
+        }
 
     def on_reset(self, obs):
         seg_ext = policy_segmentation(render_segmentation(self.env, camera='agentview'))
         np.save(self.output_dir / 'segmentation_external.npy', seg_ext)
         masks_ext = extract_semantic_masks(seg_ext, self.semantics)
+        self.ext_fill_rgb = _median_table_rgb(obs['pixels']['image'], masks_ext['tabletop'])
+        self.wrist_fill_rgb = self.ext_fill_rgb
 
         if self.cond['kind'] != 'baseline':
-            _save_overlay(obs['pixels']['image'], masks_ext[self.cond['target_role']], self.output_dir / 'target_overlay_external.png')
+            union_role = _role_union_key(self.cond['target_role'])
+            _save_overlay(obs['pixels']['image'], masks_ext[union_role], self.output_dir / 'target_overlay_external.png')
 
-        ext_sq, ext_ref_sq, ext_diag = _compute_view_squares(masks_ext, self.semantics, self.cond)
-        if self.cond['kind'] != 'baseline' and ext_sq is None:
+        ext_sqs, ext_ref_sqs, ext_diag = _compute_view_squares_list(masks_ext, self.semantics, self.cond)
+        if self.cond['kind'] != 'baseline' and not ext_sqs:
             raise ValueError(f'Target role {self.cond["target_role"]} not visible at reset')
 
-        wrist_sq = None
+        wrist_sqs = []
         wrist_diag = None
         if self.cond['camera_mode'] == 'dual_camera_mask':
             seg_wr = policy_segmentation(render_segmentation(self.env, camera='robot0_eye_in_hand'))
             np.save(self.output_dir / 'segmentation_wrist.npy', seg_wr)
             masks_wr = extract_semantic_masks(seg_wr, self.semantics)
+            self.wrist_fill_rgb = _median_table_rgb(
+                obs['pixels']['image2'], masks_wr['tabletop'], fallback=self.ext_fill_rgb
+            )
             if self.cond['kind'] != 'baseline':
-                _save_overlay(obs['pixels']['image2'], masks_wr[self.cond['target_role']], self.output_dir / 'target_overlay_wrist.png')
-            wrist_sq, wrist_diag = _compute_wrist_square(masks_wr, self.semantics, self.cond)
+                union_role = _role_union_key(self.cond['target_role'])
+                _save_overlay(obs['pixels']['image2'], masks_wr[union_role], self.output_dir / 'target_overlay_wrist.png')
+            wrist_sqs, wrist_diag = _compute_wrist_squares_list(masks_wr, self.semantics, self.cond)
 
-        self.init_ext_sq = ext_sq
-        self.init_ext_target_sq = ext_ref_sq if self.cond['kind'] == 'background' else ext_sq
-        self.init_wrist_sq = wrist_sq
-        self.last_ext_sq = ext_sq
-        self.last_wrist_sq = wrist_sq
+        self.init_ext_sqs = ext_sqs
+        self.init_ext_target_sqs = ext_ref_sqs if self.cond['kind'] == 'background' else ext_sqs
+        self.init_wrist_sqs = wrist_sqs
+        self.last_ext_sqs = ext_sqs
+        self.last_wrist_sqs = wrist_sqs
 
         self.init_geom = {
             'kind': self.cond['kind'],
             'target_role': self.cond['target_role'],
             'requested_coverage': self.cond['coverage'],
+            'side_scale': self.cond['side_scale'],
+            'wrist_side_scale': self.cond['wrist_side_scale'],
+            'max_wrist_side': self.cond['max_wrist_side'],
+            'wrist_bg_prefer': self.cond['wrist_bg_prefer'],
+            'offcenter_frac': self.cond['offcenter_frac'],
             'mask_placement': self.cond['mask_placement'],
+            'mask_appearance': self.cond['mask_appearance'],
             'background_anchor_id': self.cond.get('background_anchor_id'),
             'background_anchor': self.cond.get('background_anchor'),
+            'background_anchor_ids': self.cond.get('background_anchor_ids', []),
+            'background_anchors': self.cond.get('background_anchors', []),
             'camera_mode': self.cond['camera_mode'],
             'temporal_mode': self.cond['temporal_mode'],
+            'wrist_tracking': self.cond['wrist_tracking'],
             'external': ext_diag,
             'wrist': wrist_diag,
-            'external_square': None if ext_sq is None else ext_sq.to_dict(),
-            'wrist_square': None if wrist_sq is None else wrist_sq.to_dict(),
+            'external_square': None if not ext_sqs else ext_sqs[0].to_dict(),
+            'external_squares': [sq.to_dict() for sq in ext_sqs],
+            'external_target_squares': [sq.to_dict() for sq in self.init_ext_target_sqs],
+            'wrist_square': None if not wrist_sqs else wrist_sqs[0].to_dict(),
+            'wrist_squares': [sq.to_dict() for sq in wrist_sqs],
         }
         atomic_json(self.output_dir / 'reset_geometry.json', self.init_geom)
 
     def step_provider(self, step_idx):
         cond = self.cond
         if step_idx == 0:
-            telem = self._step_telemetry(
-                step_idx, self.init_ext_sq, self.init_wrist_sq,
+            return self._make_intervention(
+                step_idx, self.init_ext_sqs, self.init_wrist_sqs,
                 self.init_geom['external'], self.init_geom['wrist'],
-            )
-            return StepIntervention(
-                external_square=self.init_ext_sq,
-                wrist_mode=self.wrist_mode,
-                wrist_square=self.init_wrist_sq,
-                telemetry=telem,
             )
 
         need_ext_live = (
@@ -328,67 +508,65 @@ class EpisodeMaskController:
         need_wr_live = (
             cond['camera_mode'] == 'dual_camera_mask'
             and cond['kind'] != 'baseline'
-            and cond['temporal_mode'] == 'dynamic_tracking'
+            and cond['wrist_tracking']
             and step_idx % cond['track_every_n_steps'] == 0
         )
 
-        ext_sq = self.last_ext_sq
+        ext_sqs = self.last_ext_sqs
         ext_diag = None
         if need_ext_live:
             seg_ext = policy_segmentation(render_segmentation(self.env, camera='agentview'))
             masks_ext = extract_semantic_masks(seg_ext, self.semantics)
             role = cond['target_role']
             if cond['temporal_mode'] == 'static_initial':
-                ext_sq = self.init_ext_sq
-                ext_diag = mask_diagnostics(ext_sq, masks_ext, role)
+                ext_sqs = self.init_ext_sqs
+                ext_diag = self._union_coverage(ext_sqs, masks_ext, role)
             else:
                 # dynamic_tracking
                 if cond['kind'] == 'target':
-                    if masks_ext[role].any():
+                    if masks_ext[_role_union_key(role)].any():
                         try:
-                            new_sq, _, ext_diag = _compute_view_squares(masks_ext, self.semantics, cond)
-                            ext_sq = new_sq
-                            self.last_ext_sq = new_sq
+                            new_sqs, _, ext_diag = _compute_view_squares_list(masks_ext, self.semantics, cond)
+                            if new_sqs:
+                                ext_sqs = new_sqs
+                                self.last_ext_sqs = new_sqs
+                            else:
+                                ext_sqs = self.last_ext_sqs if cond['occluded_fallback'] == 'last_valid' else []
+                                ext_diag = {'fallback': cond['occluded_fallback'], 'reason': 'subrole_not_visible'}
                         except ValueError:
-                            ext_sq = self.last_ext_sq if cond['occluded_fallback'] == 'last_valid' else None
+                            ext_sqs = self.last_ext_sqs if cond['occluded_fallback'] == 'last_valid' else []
                             ext_diag = {'fallback': cond['occluded_fallback'], 'reason': 'cannot_fit'}
                     else:
-                        ext_sq = self.last_ext_sq if cond['occluded_fallback'] == 'last_valid' else None
+                        ext_sqs = self.last_ext_sqs if cond['occluded_fallback'] == 'last_valid' else []
                         ext_diag = {'fallback': cond['occluded_fallback'], 'reason': 'target_not_visible'}
                 else:
                     # dynamic background tracking
                     if cond['bg_area_mode'] == 'initial_target_size':
-                        ext_sq = self.init_ext_sq
-                        ext_diag = mask_diagnostics(ext_sq, masks_ext, role)
+                        ext_sqs = self.init_ext_sqs
+                        ext_diag = self._union_coverage(ext_sqs, masks_ext, role)
                     else:
                         try:
-                            new_sq, _, ext_diag = _compute_view_squares(masks_ext, self.semantics, cond)
-                            if new_sq is not None:
-                                ext_sq = new_sq
-                                self.last_ext_sq = new_sq
+                            new_sqs, _, ext_diag = _compute_view_squares_list(masks_ext, self.semantics, cond)
+                            if new_sqs:
+                                ext_sqs = new_sqs
+                                self.last_ext_sqs = new_sqs
                             else:
-                                ext_sq = self.last_ext_sq if cond['occluded_fallback'] == 'last_valid' else None
+                                ext_sqs = self.last_ext_sqs if cond['occluded_fallback'] == 'last_valid' else []
                         except ValueError:
-                            ext_sq = self.last_ext_sq if cond['occluded_fallback'] == 'last_valid' else None
+                            ext_sqs = self.last_ext_sqs if cond['occluded_fallback'] == 'last_valid' else []
                             ext_diag = {'fallback': cond['occluded_fallback'], 'reason': 'bg_overlap_fallback'}
 
-        wr_sq = self.last_wrist_sq
+        wr_sqs = self.last_wrist_sqs
         wr_diag = None
         if need_wr_live:
             seg_wr = policy_segmentation(render_segmentation(self.env, camera='robot0_eye_in_hand'))
             masks_wr = extract_semantic_masks(seg_wr, self.semantics)
-            wr_sq, wr_diag = _compute_wrist_square(masks_wr, self.semantics, cond)
-            self.last_wrist_sq = wr_sq
+            wr_sqs, wr_diag = _compute_wrist_squares_list(masks_wr, self.semantics, cond)
+            self.last_wrist_sqs = wr_sqs
 
-        telem = self._step_telemetry(step_idx, ext_sq, wr_sq, ext_diag, wr_diag)
-        return StepIntervention(
-            external_square=ext_sq,
-            wrist_mode=self.wrist_mode,
-            wrist_square=wr_sq,
-            telemetry=telem,
-        )
+        return self._make_intervention(step_idx, ext_sqs, wr_sqs, ext_diag, wr_diag)
 
-    def _step_telemetry(self, step_idx, ext_sq, wr_sq, ext_diag, wr_diag):
+    def _step_telemetry(self, step_idx, ext_sqs, wr_sqs, ext_diag, wr_diag):
         cov = None
         other_px = None
         if isinstance(ext_diag, dict):
@@ -403,8 +581,10 @@ class EpisodeMaskController:
                 other_px = ext_diag.get('other_named_object_pixels')
         return {
             'step_idx': step_idx,
-            'external_bbox': None if ext_sq is None else list(ext_sq.bbox),
-            'wrist_bbox': None if wr_sq is None else list(wr_sq.bbox),
+            'external_bbox': None if not ext_sqs else list(ext_sqs[0].bbox),
+            'external_bboxes': [list(sq.bbox) for sq in ext_sqs],
+            'wrist_bbox': None if not wr_sqs else list(wr_sqs[0].bbox),
+            'wrist_bboxes': [list(sq.bbox) for sq in wr_sqs],
             'live_target_coverage': cov,
             'live_other_named_object_pixels': other_px,
             'wrist_diag': wr_diag,
@@ -488,6 +668,7 @@ def execute_episode(vec, policy, processors, config, semantics, state_id, cond, 
     result = {
         'success': None,
         'grasp_success': None,
+        'fingerpad_grasp_success': None,
         'grasp_summary': None,
         'error_type': None,
         'status': 'infrastructure_failure',
@@ -500,9 +681,19 @@ def execute_episode(vec, policy, processors, config, semantics, state_id, cond, 
         'wrist_mode': controller.wrist_mode,
         'temporal_mode': cond['temporal_mode'],
         'mask_placement': cond['mask_placement'],
+        'mask_appearance': cond['mask_appearance'],
+        'side_scale': cond['side_scale'],
+        'wrist_side_scale': cond['wrist_side_scale'],
+        'max_wrist_side': cond['max_wrist_side'],
+        'wrist_bg_prefer': cond['wrist_bg_prefer'],
+        'offcenter_frac': cond['offcenter_frac'],
+        'wrist_tracking': cond['wrist_tracking'],
         'background_policy': cond['background_policy'],
+        'wrong_object_grasp_success': None,
+        'wrong_object_grasped_name': None,
         'background_anchor_id': cond.get('background_anchor_id'),
         'background_anchor': cond.get('background_anchor'),
+        'background_anchor_ids': cond.get('background_anchor_ids', []),
         'mask_geometry': None,
         'target_coverage': None,
         'temporal_coverage_summary': None,
@@ -544,6 +735,9 @@ def execute_episode(vec, policy, processors, config, semantics, state_id, cond, 
             success=success,
             status=status,
             grasp_success=grasp_summary['grasp_success'],
+            fingerpad_grasp_success=grasp_summary['fingerpad_grasp_success'],
+            wrong_object_grasp_success=grasp_summary['wrong_object_grasp_success'],
+            wrong_object_grasped_name=grasp_summary['wrong_object_grasped_name'],
             grasp_summary=grasp_summary,
         )
     except Exception as exc:

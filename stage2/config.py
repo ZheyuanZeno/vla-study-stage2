@@ -8,13 +8,15 @@ import yaml
 
 STUDY_PHASES = {'smoke', 'pilot', 'formal'}
 CONDITION_KINDS = {'baseline', 'target', 'background'}
-TARGET_ROLES = {'manipulated_object', 'placement_destination', 'both'}
+TARGET_ROLES = {'manipulated_object', 'placement_destination', 'both', 'both_separate'}
 CAMERA_MODES = {'external_only', 'wrist_ablate_pad', 'wrist_ablate_gray', 'dual_camera_mask'}
 TEMPORAL_MODES = {'static_initial', 'dynamic_tracking'}
 MASK_PLACEMENTS = {'min_overlap_square', 'centroid_square'}
-BACKGROUND_POLICIES = {'strict_tabletop', 'non_task_objects'}
+MASK_APPEARANCES = {'gray', 'table_fill', 'blur'}
+BACKGROUND_POLICIES = {'strict_tabletop', 'non_task_objects', 'strict_tabletop_preferred'}
 RANDOMIZATION_SCOPES = {'within_layout', 'global'}
 WRIST_BG_MODES = {'matched_non_task', 'matched_tabletop', 'none'}
+WRIST_BG_PREFERS = {'periphery', 'center'}
 BG_AREA_MODES = {'initial_target_size', 'live_target_size'}
 OCCLUDED_FALLBACKS = {'last_valid', 'none'}
 
@@ -64,13 +66,20 @@ def load_and_validate_config(path):
         'camera_mode': raw.get('camera_mode', 'external_only'),
         'temporal_mode': raw.get('temporal_mode', 'static_initial'),
         'mask_placement': raw.get('mask_placement', 'min_overlap_square'),
+        'mask_appearance': raw.get('mask_appearance', 'gray'),
         'background_policy': raw.get('background_policy', 'strict_tabletop'),
         'side_slack': int(raw.get('side_slack', 0)),
+        'side_scale': float(raw.get('side_scale', 1.0)),
+        'offcenter_frac': list(raw.get('offcenter_frac', [0.0, 0.0])),
         'track_every_n_steps': int(raw.get('track_every_n_steps', 1)),
         'audit_live_coverage': bool(raw.get('audit_live_coverage', False)),
         'occluded_fallback': raw.get('occluded_fallback', 'last_valid'),
         'wrist_bg_mode': raw.get('wrist_bg_mode', 'matched_non_task'),
+        'wrist_bg_prefer': raw.get('wrist_bg_prefer', 'periphery'),
+        'wrist_side_scale': float(raw.get('wrist_side_scale', 1.0)),
+        'max_wrist_side': raw.get('max_wrist_side', None),
         'bg_area_mode': raw.get('bg_area_mode', 'initial_target_size'),
+        'allow_bg_shift_if_needed': bool(raw.get('allow_bg_shift_if_needed', False)),
     }
 
     anchors = _resolve_anchors(raw)
@@ -98,10 +107,35 @@ def load_and_validate_config(path):
             raise ValueError(f'Condition {name}: invalid temporal_mode {cond["temporal_mode"]!r}')
         if cond['mask_placement'] not in MASK_PLACEMENTS:
             raise ValueError(f'Condition {name}: invalid mask_placement {cond["mask_placement"]!r}')
+        if cond['mask_appearance'] not in MASK_APPEARANCES:
+            raise ValueError(f'Condition {name}: invalid mask_appearance {cond["mask_appearance"]!r}')
+        if float(cond['side_scale']) < 1.0:
+            raise ValueError(f'Condition {name}: side_scale must be >= 1.0')
+        cond['side_scale'] = float(cond['side_scale'])
+        if float(cond['wrist_side_scale']) < 1.0:
+            raise ValueError(f'Condition {name}: wrist_side_scale must be >= 1.0')
+        cond['wrist_side_scale'] = float(cond['wrist_side_scale'])
+        if cond['max_wrist_side'] is None:
+            cond['max_wrist_side'] = 180 if cond['camera_mode'] == 'dual_camera_mask' else 512
+        else:
+            cond['max_wrist_side'] = int(cond['max_wrist_side'])
+        if not 1 <= cond['max_wrist_side'] <= 512:
+            raise ValueError(f'Condition {name}: max_wrist_side must be in [1, 512]')
+        off = [float(v) for v in cond['offcenter_frac']]
+        if len(off) != 2 or any(abs(v) > 0.45 for v in off):
+            raise ValueError(f'Condition {name}: offcenter_frac must be 2 floats in [-0.45, 0.45]')
+        cond['offcenter_frac'] = off
+        if 'wrist_tracking' in cond:
+            cond['wrist_tracking'] = bool(cond['wrist_tracking'])
+        else:
+            cond['wrist_tracking'] = bool(cond['camera_mode'] == 'dual_camera_mask')
+        cond['allow_bg_shift_if_needed'] = bool(cond['allow_bg_shift_if_needed'])
         if cond['background_policy'] not in BACKGROUND_POLICIES:
             raise ValueError(f'Condition {name}: invalid background_policy {cond["background_policy"]!r}')
         if cond['wrist_bg_mode'] not in WRIST_BG_MODES:
             raise ValueError(f'Condition {name}: invalid wrist_bg_mode {cond["wrist_bg_mode"]!r}')
+        if cond['wrist_bg_prefer'] not in WRIST_BG_PREFERS:
+            raise ValueError(f'Condition {name}: invalid wrist_bg_prefer {cond["wrist_bg_prefer"]!r}')
         if cond['bg_area_mode'] not in BG_AREA_MODES:
             raise ValueError(f'Condition {name}: invalid bg_area_mode {cond["bg_area_mode"]!r}')
         if cond['occluded_fallback'] not in OCCLUDED_FALLBACKS:
@@ -115,6 +149,9 @@ def load_and_validate_config(path):
             cond['target_role'] = None
             cond['coverage'] = None
             cond['background_anchor_id'] = None
+            cond['background_anchor'] = None
+            cond['background_anchor_ids'] = []
+            cond['background_anchors'] = []
             cond['is_diagnostic'] = bool(cond.get('is_diagnostic', False))
         else:
             role = cond.get('target_role')
@@ -126,13 +163,31 @@ def load_and_validate_config(path):
             cond['coverage'] = cov
             cond['is_diagnostic'] = bool(cond.get('is_diagnostic', abs(cov - 1.0) < 1e-9))
             if kind == 'background':
-                aid = cond.get('background_anchor_id')
-                if not aid or aid not in anchors:
-                    raise ValueError(f'Condition {name}: unknown background_anchor_id {aid!r}')
-                cond['background_anchor'] = anchors[aid]
+                if role == 'both_separate':
+                    aids = cond.get('background_anchor_ids')
+                    if not isinstance(aids, (list, tuple)) or len(aids) != 2:
+                        raise ValueError(
+                            f'Condition {name}: both_separate background requires 2 background_anchor_ids'
+                        )
+                    for aid in aids:
+                        if aid not in anchors:
+                            raise ValueError(f'Condition {name}: unknown background_anchor_id {aid!r}')
+                    cond['background_anchor_ids'] = list(aids)
+                    cond['background_anchors'] = [anchors[aid] for aid in aids]
+                    cond['background_anchor_id'] = aids[0]
+                    cond['background_anchor'] = anchors[aids[0]]
+                else:
+                    aid = cond.get('background_anchor_id')
+                    if not aid or aid not in anchors:
+                        raise ValueError(f'Condition {name}: unknown background_anchor_id {aid!r}')
+                    cond['background_anchor'] = anchors[aid]
+                    cond['background_anchor_ids'] = [aid]
+                    cond['background_anchors'] = [anchors[aid]]
             else:
                 cond['background_anchor_id'] = None
                 cond['background_anchor'] = None
+                cond['background_anchor_ids'] = []
+                cond['background_anchors'] = []
 
         normalized_conditions.append(cond)
 
